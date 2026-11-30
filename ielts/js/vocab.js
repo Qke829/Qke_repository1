@@ -242,8 +242,43 @@ function renderCatSelect(){
   });
 }
 
-// ===== 学习记录：所有学过的词 + 完整信息 =====
-function renderRecord(){
+// ===== 学习记录：小卡片折叠，点开才显示中文意思 =====
+// 词序索引缓存：cat -> { 单词(小写): 编号 }，用于给缺编号的旧记录反查 #N
+const ORDER_CACHE = {};
+async function ensureOrder(cat){
+  if(ORDER_CACHE[cat]) return ORDER_CACHE[cat];
+  try{
+    const d = await API.vocabOrder(cat);
+    const m = {};
+    (d.words || []).forEach((w, i) => { m[String(w).toLowerCase()] = i + 1; });
+    ORDER_CACHE[cat] = m;
+  }catch(e){
+    ORDER_CACHE[cat] = {};
+  }
+  return ORDER_CACHE[cat];
+}
+
+// 解析每条记录的编号：新记录自带 no；旧记录按词序索引反查（只读，不改存储）
+async function resolveNos(list){
+  const nos = {};
+  const need = new Set();
+  list.forEach(r => {
+    const k = `${r.category}_${r.word}`;
+    if(r.no){ nos[k] = r.no; return; }
+    if(r.category) need.add(r.category);
+  });
+  for(const cat of need){
+    const m = await ensureOrder(cat);
+    list.forEach(r => {
+      if(r.no || r.category !== cat) return;
+      const n = m[String(r.word).toLowerCase()] || 0;
+      if(n) nos[`${r.category}_${r.word}`] = n;
+    });
+  }
+  return nos;
+}
+
+async function renderRecord(){
   showLoading('正在读取学习记录…');
   const all = Record.all('vocab');
   const list = Object.values(all).sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
@@ -253,19 +288,23 @@ function renderRecord(){
       + `<div class="empty-hint"><div style="font-size:48px">📖</div><h3>还没有学习记录</h3><p>先去刷几个词吧～</p></div>`;
     return;
   }
-  app.innerHTML = pageHeader('学习记录', `共学过 ${list.length} 个单词 · 按最近学习时间排序`, '/Qke_repository1/ielts/pages/vocab.html')
+  const nos = await resolveNos(list);
+  app.innerHTML = pageHeader('学习记录', `共学过 ${list.length} 个单词 · 按最近学习时间排序 · 点开看释义`, '/Qke_repository1/ielts/pages/vocab.html')
     + `<div class="vocab-record-list" id="vocab-record-list">
-         ${list.map((r, i) => recordItem(r, i)).join('')}
+         ${list.map(r => recordItem(r, nos[`${r.category}_${r.word}`])).join('')}
        </div>`;
 }
 
-function recordItem(r, i){
+// 学习记录卡片：折叠行只显示 编号 / 单词 / 音标 / 统计（不显示中文意思），展开才给释义
+function recordItem(r, no){
   const coll = (r.collocations || []).map(c => `<div class="vocab-coll"><b>${esc(c.en)}</b> <span>${esc(c.cn)}</span></div>`).join('');
   const exs = (r.examples || []).map(e => `<div class="vocab-ex"><div class="vocab-ex-en">${esc(e.en)}</div><div class="vocab-ex-cn">${esc(e.cn)}</div></div>`).join('');
-  return `<details class="record-word" ${i === 0 ? 'open' : ''}>
-      <summary><span class="rw-word">${esc(r.word)}</span><span class="rw-phonetic">${esc(r.phonetic || '')}</span><span class="rw-meaning">${esc(r.meaning)}</span><span class="rw-stat">${r.manual && !r.times ? '手动标记已学' : `答对 ${r.right || 0}/${r.times || 0}`}</span></summary>
+  const stat = (r.manual && !r.times) ? '手动标记已学' : `答对 ${r.right || 0}/${r.times || 0}`;
+  const noTxt = no ? `#${no}` : '#—';
+  return `<details class="record-word">
+      <summary><span class="rw-no">${esc(noTxt)}</span><span class="rw-word">${esc(r.word)}</span><span class="rw-phonetic">${esc(r.phonetic || '')}</span><span class="rw-stat">${esc(stat)}</span><span class="rw-tip">点开看释义</span></summary>
       <div class="record-word-body">
-        <div class="rw-line"><span class="rw-label">中文意思</span>${esc(r.meaning)}</div>
+        <div class="rw-line"><span class="rw-label">中文意思</span>${esc(r.meaning || '—')}</div>
         <div class="rw-line"><span class="rw-label">音标</span>${esc(r.phonetic || r.phonetic_uk || '—')}</div>
         ${coll ? `<div class="rw-line"><span class="rw-label">固定搭配</span><div>${coll}</div></div>` : ''}
         ${exs ? `<div class="rw-line"><span class="rw-label">例句</span><div>${exs}</div></div>` : ''}

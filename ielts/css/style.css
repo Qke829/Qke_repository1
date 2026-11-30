@@ -235,10 +235,15 @@ a{color:inherit;text-decoration:none}
 .rw-line{font-size:14px;padding:10px 0;border-bottom:1px dashed var(--border);display:flex;gap:12px;align-items:baseline}
 .rw-line:last-child{border-bottom:none}
 .rw-label{color:var(--muted);font-size:12px;min-width:64px;flex:none}
+
+/* ===== 学习记录卡片：折叠行不显示中文意思，点开才显示 ===== */
+.rw-no{color:#6366f1;font-size:13px;font-weight:700;min-width:52px;font-variant-numeric:tabular-nums}
+.rw-tip{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}
 @media(max-width:600px){
   .vocab-quiz-card{padding:20px}
   .vocab-word{font-size:34px}
   .rw-word{min-width:auto}
+  .rw-tip{margin-left:0}
 }
 
 /* ===== 错词本 ===== */

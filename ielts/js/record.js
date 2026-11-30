@@ -151,11 +151,13 @@ const Record = {
 
   // ===== 词汇积累 =====
   // 学习记录：每个词一条，保存最近一次作答 + 累计次数/答对次数
+  // no = 该词在所属词库里的编号（学习记录列表要显示 #N，2026-11-26）
   async vocabLearn(category, word, detail, correct){
     const key = `${category}_${word}`;
     const prev = this.all('vocab')[key] || {};
     await this._save('vocab', key, {
       category, word,
+      no: detail.no || prev.no || 0,
       phonetic: detail.phonetic || '',
       meaning: detail.meaning || '',
       collocations: detail.collocations || [],
@@ -173,6 +175,7 @@ const Record = {
     if(isWrong){
       await this._save('wrongwords', key, {
         category, word,
+        no: detail.no || (prev && prev.no) || 0,
         phonetic: detail.phonetic || '',
         meaning: detail.meaning || '',
         collocations: detail.collocations || [],
@@ -216,6 +219,7 @@ const Record = {
       if(all[key]){ skipped++; continue; }
       entries[key] = {
         category, word: w.word,
+        no: w.no || 0,
         phonetic: w.phonetic || '', meaning: w.meaning || '',
         collocations: w.collocations || [], examples: w.examples || [],
         correct: null, manual: true,
@@ -235,6 +239,7 @@ const Record = {
       if(all[key]){ skipped++; continue; }
       entries[key] = {
         category, word: w.word,
+        no: w.no || 0,
         phonetic: w.phonetic || '', meaning: w.meaning || '',
         collocations: w.collocations || [], examples: w.examples || [],
         resolved: false, manual: true, first_at: Date.now(),
