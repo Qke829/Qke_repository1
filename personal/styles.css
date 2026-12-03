@@ -127,7 +127,7 @@ svg { display: block; }
   grid-template-columns: minmax(0, 1fr) 180px;
   align-items: end;
   gap: var(--space-5);
-  padding-block: clamp(56px, 8vw, 112px) clamp(56px, 7vw, 88px);
+  padding-block: 22px 20px;
 }
 .eyebrow,
 .section-heading span,
@@ -138,9 +138,9 @@ svg { display: block; }
   font-variant-numeric: tabular-nums;
 }
 .eyebrow {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   color: var(--color-accent);
-  font-size: 13px;
+  font-size: 12px;
   font-style: italic;
   letter-spacing: 0.15em;
 }
@@ -148,9 +148,9 @@ h1, h2, p { margin-top: 0; }
 .hero h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(68px, 10vw, 148px);
+  font-size: clamp(48px, 5vw, 68px);
   font-weight: 400;
-  line-height: 0.98;
+  line-height: 1;
   letter-spacing: -0.07em;
 }
 .hero h1 span {
@@ -182,13 +182,13 @@ h1, h2, p { margin-top: 0; }
 .hero-aside span:last-child { grid-column: 1 / -1; }
 .hero-line { height: 1px; background: var(--color-line); }
 
-.directory { padding-bottom: var(--space-7); }
+.directory { padding-bottom: 16px; }
 .section-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: var(--space-4);
-  padding-bottom: 13px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--color-line);
 }
 .section-heading h2 {
@@ -200,19 +200,20 @@ h1, h2, p { margin-top: 0; }
 .section-heading span { color: var(--color-muted); font-size: 12px; letter-spacing: 0.1em; }
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 24px;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: min(100%, 424px);
 }
 .section-card {
   position: relative;
   isolation: isolate;
-  min-height: 258px;
+  aspect-ratio: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: clamp(24px, 3vw, 40px);
+  padding: 20px;
   border: 1px solid var(--color-line);
   border-radius: 0;
   background: var(--color-surface);
@@ -243,22 +244,24 @@ h1, h2, p { margin-top: 0; }
 .section-card:hover::before { transform: translateY(0); }
 .section-card:hover::after { width: 100%; }
 .section-card:active { transform: translateY(-2px); }
-.card-profile { grid-column: 1 / span 7; }
-.card-resume { grid-column: 9 / span 4; margin-top: 64px; }
-.card-portfolio { grid-column: 2 / span 4; margin-top: -16px; }
-.card-sharing { grid-column: 7 / span 6; margin-top: 48px; }
+.card-profile,
+.card-resume,
+.card-portfolio,
+.card-sharing { grid-column: auto; margin-top: 0; }
 .card-topline, .card-bottom { display: flex; justify-content: space-between; align-items: flex-start; }
-.card-number { font-family: var(--font-latin); font-size: 14px; font-style: italic; letter-spacing: 0.08em; }
-.card-icon { width: 32px; height: 32px; color: var(--color-accent); transition: transform var(--dur-base) var(--ease-out); }
+.card-number { font-family: var(--font-latin); font-size: 13px; font-style: italic; letter-spacing: 0.08em; }
+.card-icon { width: 26px; height: 26px; color: var(--color-accent); transition: transform var(--dur-base) var(--ease-out); }
 .section-card:hover .card-icon { transform: rotate(-7deg) scale(1.1); }
 .card-bottom { align-items: flex-end; gap: 16px; }
-.card-title { display: block; font-family: var(--font-display); font-size: clamp(30px, 3.2vw, 48px); line-height: 1.25; letter-spacing: -0.035em; }
-.card-en { display: block; margin-top: 7px; color: var(--color-muted); font-size: 11px; letter-spacing: 0.16em; transition: color var(--dur-base) var(--ease-out); }
+.card-title { display: block; font-family: var(--font-display); font-size: clamp(24px, 2.2vw, 30px); line-height: 1.25; letter-spacing: -0.035em; white-space: nowrap; }
+.card-en { display: block; margin-top: 4px; color: var(--color-muted); font-size: 10px; letter-spacing: 0.16em; transition: color var(--dur-base) var(--ease-out); }
 .section-card:hover .card-en { color: var(--color-on-dark); }
 .card-arrow {
-  flex: 0 0 auto;
-  width: 48px;
-  height: 48px;
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border: 1px solid var(--color-line);
@@ -278,6 +281,8 @@ h1, h2, p { margin-top: 0; }
   font-size: 11px;
   letter-spacing: 0.13em;
 }
+.lobby-page .site-header { min-height: 72px; }
+.lobby-page .site-footer { min-height: 52px; }
 
 /* 详情页只建立内容容器，正文区域按需求保持空白 */
 .detail-main { padding-block: clamp(48px, 7vw, 96px); }
@@ -338,32 +343,30 @@ h1, h2, p { margin-top: 0; }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr 130px; }
-  .card-profile { grid-column: 1 / span 7; }
-  .card-resume { grid-column: 8 / span 5; }
-  .card-portfolio { grid-column: 1 / span 5; }
-  .card-sharing { grid-column: 6 / span 7; }
   .detail-heading { grid-template-columns: 72px minmax(0, 1fr); }
   .detail-en { grid-column: 2; padding-bottom: 0; }
 }
 
 @media (max-width: 640px) {
   :root { --page-gutter: 20px; }
-  .site-header { min-height: 82px; }
+  .lobby-page .site-header { min-height: 64px; }
   .header-location { font-size: 10px; }
-  .hero { display: block; padding-block: 48px 56px; }
-  .hero h1 { font-size: clamp(64px, 21vw, 92px); line-height: 1.08; }
+  .hero { display: block; padding-block: 14px 12px; }
+  .hero h1 { font-size: 48px; line-height: 1.08; }
   .hero h1 span { margin-left: 0; }
   .hero-aside { display: none; }
-  .eyebrow { margin-bottom: 14px; font-size: 11px; }
-  .section-heading { margin-bottom: 16px; }
-  .card-grid { display: flex; flex-direction: column; gap: 14px; }
-  .section-card { width: 100%; min-height: 190px; margin-top: 0; padding: 24px; }
+  .eyebrow { margin-bottom: 6px; font-size: 10px; }
+  .section-heading { margin-bottom: 12px; }
+  .card-grid { gap: 12px; width: 100%; }
+  .section-card { padding: clamp(12px, 4vw, 18px); }
   .section-card:hover { transform: translateY(-3px); }
-  .card-title { font-size: 34px; }
-  .card-icon { width: 28px; height: 28px; }
-  .card-arrow { width: 44px; height: 44px; }
-  .directory { padding-bottom: 56px; }
-  .site-footer { min-height: 80px; font-size: 9px; }
+  .card-title { font-size: clamp(18px, 5.3vw, 26px); }
+  .card-number { font-size: 11px; }
+  .card-icon { width: 22px; height: 22px; }
+  .card-arrow { display: none; }
+  .card-en { font-size: 8px; }
+  .directory { padding-bottom: 16px; }
+  .lobby-page .site-footer { min-height: 48px; font-size: 9px; }
   .detail-main { padding-block: 32px 64px; }
   .back-link { margin-bottom: 48px; }
   .detail-heading { display: block; padding-bottom: 32px; }
