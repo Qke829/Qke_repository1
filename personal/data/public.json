@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-06T09:53:06.343650+00:00",
+  "updatedAt": "2026-12-06T10:02:47.849533+00:00",
   "sections": {
     "profile": {
       "items": []
@@ -9,7 +9,29 @@
       "items": []
     },
     "portfolio": {
-      "items": []
+      "items": [
+        {
+          "id": "9bc13c9e-7e51-41a3-9b89-6adf25b082fd",
+          "title": "Hello",
+          "blocks": [
+            {
+              "id": "83ef6a03-2065-42d7-81c0-3eadbe92cd14",
+              "type": "text",
+              "text": "Hi AIE1101"
+            },
+            {
+              "id": "1e252feb-6e18-49da-8d00-04dfc803f16a",
+              "type": "image",
+              "src": "assets/uploads/047b3e1e0e0045ab9029691fc4bcab3b.jpg",
+              "alt": "",
+              "caption": ""
+            }
+          ],
+          "createdAt": "2026-12-06T10:02:47.849372+00:00",
+          "updatedAt": "2026-12-06T10:02:47.849372+00:00",
+          "publishedAt": "2026-12-06T10:02:47.849372+00:00"
+        }
+      ]
     },
     "sharing": {
       "items": []
