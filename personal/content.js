@@ -1,8 +1,9 @@
 (() => {
   "use strict";
-  const frame = document.querySelector(".content-frame[data-section]");
+  const frame = document.querySelector(".content-frame");
   if (!frame) return;
-  const section = frame.dataset.section;
+  const mode = document.body.dataset.mode === "post" ? "post" : "list";
+  let section = frame.dataset.section || document.body.dataset.section || "";
 
   const showState = (message, error = false) => {
     frame.replaceChildren();
@@ -51,27 +52,80 @@
     return figure;
   };
 
+  const renderBlocks = blocks => {
+    const fragment = document.createDocumentFragment();
+    blocks.forEach(block => {
+      if (block.type === "text" && typeof block.text === "string") {
+        fragment.append(renderText(block));
+      } else if (block.type === "image" && /^assets\/uploads\/[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(block.src)) {
+        fragment.append(renderImage(block));
+      }
+    });
+    return fragment;
+  };
+
+  const renderTopicList = items => {
+    const grid = document.createElement("div");
+    grid.className = "topic-grid";
+    items.forEach((item, index) => {
+      const link = document.createElement("a");
+      link.className = "topic-card";
+      link.href = `post.html?s=${encodeURIComponent(section)}&id=${encodeURIComponent(item.id)}`;
+      link.setAttribute("aria-label", item.title || "未命名主题");
+      const number = document.createElement("span");
+      number.className = "topic-index";
+      number.textContent = String(index + 1).padStart(2, "0");
+      const title = document.createElement("span");
+      title.className = "topic-title";
+      title.textContent = item.title || "未命名主题";
+      link.append(number, title);
+      grid.append(link);
+    });
+    frame.replaceChildren(grid);
+    frame.classList.add("has-content", "has-topics");
+  };
+
+  const renderPost = item => {
+    document.title = `${item.title || "未命名主题"} · 个人网站`;
+    const back = document.querySelector(".back-link");
+    if (back) back.href = `../${section}.html`;
+    const heading = document.querySelector("[data-post-title]");
+    if (heading) heading.textContent = item.title || "未命名主题";
+    const subtitle = document.querySelector("[data-post-subtitle]");
+    if (subtitle) subtitle.textContent = item.publishedAt ? String(item.publishedAt).slice(0, 10) : "";
+    frame.replaceChildren(renderBlocks(item.blocks || []));
+    frame.classList.add("has-content");
+    if (!(item.blocks || []).length) {
+      showState("这条内容暂时没有正文");
+    }
+  };
+
   const load = async () => {
     try {
-      const response = await fetch(`../data/content.json?v=${Date.now()}`, { cache: "no-store" });
+      const params = new URLSearchParams(window.location.search);
+      if (mode === "post") {
+        section = params.get("s") || section;
+        frame.dataset.section = section;
+      }
+      const response = await fetch(`../data/public.json?v=${Date.now()}`, { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      const blocks = data?.sections?.[section]?.blocks;
-      if (!Array.isArray(blocks)) throw new Error("内容数据格式不正确");
-      if (!blocks.length) {
+      const items = (data?.sections?.[section]?.items || []).filter(item => item.publishedAt);
+      if (mode === "post") {
+        const id = params.get("id");
+        const item = items.find(entry => entry.id === id);
+        if (!item) {
+          showState("未找到这条内容，它可能已被删除或尚未发布。", true);
+          return;
+        }
+        renderPost(item);
+        return;
+      }
+      if (!items.length) {
         showState("暂无内容");
         return;
       }
-      const fragment = document.createDocumentFragment();
-      blocks.forEach(block => {
-        if (block.type === "text" && typeof block.text === "string") {
-          fragment.append(renderText(block));
-        } else if (block.type === "image" && /^assets\/uploads\/[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(block.src)) {
-          fragment.append(renderImage(block));
-        }
-      });
-      frame.replaceChildren(fragment);
-      frame.classList.add("has-content");
+      renderTopicList(items);
     } catch (error) {
       showState("内容暂时无法加载，请稍后刷新。", true);
       console.error("Content loading failed:", error);

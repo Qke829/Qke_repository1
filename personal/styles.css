@@ -355,6 +355,51 @@ h1, h2, p { margin-top: 0; }
 .content-figure figcaption { margin-top: 12px; color: var(--color-muted); font-size: 12px; line-height: 1.7; }
 .image-notice { margin: 0; padding: 32px; border: 1px dashed var(--color-line); color: var(--color-muted); font-size: 12px; }
 
+/* 已发布条目：板块页只展示主题小卡片，卡面只有主题 */
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.topic-card {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.topic-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-hover);
+  transform: translateY(101%);
+  transition: transform 480ms var(--ease-out);
+}
+.topic-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 3px;
+  background: var(--color-accent);
+  transition: width 480ms var(--ease-out);
+}
+.topic-card:hover { color: var(--color-on-dark); border-color: var(--color-hover); transform: translateY(-4px); box-shadow: 0 18px 40px rgba(44, 36, 27, 0.14); }
+.topic-card:hover::before { transform: translateY(0); }
+.topic-card:hover::after { width: 100%; }
+.topic-index { color: var(--color-accent); font: italic 12px var(--font-latin); letter-spacing: 0.08em; transition: color var(--dur-base) var(--ease-out); }
+.topic-card:hover .topic-index { color: var(--color-on-dark); }
+.topic-title { font-family: var(--font-display); font-size: clamp(20px, 1.8vw, 26px); line-height: 1.35; letter-spacing: -0.03em; }
+
 @media (prefers-reduced-motion: no-preference) {
   .reveal { opacity: 0; animation: reveal var(--dur-slow) var(--ease-out) forwards; }
   .reveal-1 { animation-delay: 40ms; }
