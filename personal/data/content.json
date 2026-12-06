@@ -1,22 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T09:15:18.820914+00:00",
+  "updatedAt": "2026-12-06T09:16:55.164119+00:00",
   "sections": {
     "profile": {
-      "blocks": [
-        {
-          "id": "bcd80b95-fba2-401e-b3e4-837abf233058",
-          "type": "text",
-          "text": "发布流程自检：这段文字应当出现在公网。"
-        },
-        {
-          "id": "9470cc6f-fe78-4df8-863f-7e9bd0ed32be",
-          "type": "image",
-          "src": "assets/uploads/128c69476b0a4271b6ec15368f26dd34.jpg",
-          "alt": "自检图片",
-          "caption": "发布流程自检配图"
-        }
-      ]
+      "blocks": []
     },
     "resume": {
       "blocks": []
