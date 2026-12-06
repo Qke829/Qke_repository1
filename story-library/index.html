@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>森林与图书馆 · 独立剧情小游戏</title>
+<!--
+  《森林与图书馆》网页版 —— 忠实复刻自 tkinter 原作 story_game.py
+  玩法：标题 → 选择场景（森林 / 图书馆）→ 在该场景的三种行为中选一种 → 看到专属结局。
+  所有背景均由 Canvas 现场绘制，零图片素材、零外部依赖。
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #05070f; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+
+  #stage { position: fixed; inset: 0; }
+  #bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- 左上角返回按钮 ---------- */
+  #back {
+    position: absolute; top: 4.5%; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 34px;
+    background: #000; border: 1px solid #2b2b3b; color: #dfe6ff;
+    font-family: inherit; font-size: 13px; cursor: pointer;
+    opacity: .88; transition: opacity .15s;
+  }
+  #back:hover { opacity: 1; }
+  #back.hidden { display: none; }
+
+  /* ---------- 文字卡片（半透明磨砂） ---------- */
+  #card {
+    position: absolute; left: 11%; right: 11%; top: 12%; height: 60%;
+    background: rgba(0, 0, 0, .55);
+    border: 1px solid rgba(255, 255, 255, .32);
+    text-align: center; padding: 26px 40px 20px;
+    display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  }
+  #tag {
+    font-size: 13px; font-weight: bold; letter-spacing: .12em;
+    text-shadow: 2px 2px #0a0a12; margin-bottom: 10px;
+  }
+  #title {
+    font-size: clamp(22px, 3.4vw, 34px); font-weight: bold; color: #fff;
+    letter-spacing: .06em; text-shadow: 2px 2px #0a0a12;
+  }
+  #rule { width: 55%; height: 1px; margin: 14px auto 16px; background: currentColor; }
+  #body {
+    flex: 1; overflow-y: auto; color: #f2f5fa;
+    font-size: clamp(14px, 1.5vw, 16.5px); line-height: 1.9;
+    white-space: pre-wrap; text-shadow: 1px 1px #0a0a12;
+    max-width: 720px; margin: 0 auto; text-align: center;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent;
+  }
+  #body::selection { background: rgba(155, 242, 208, .35); }
+
+  /* ---------- 底部按钮 ---------- */
+  #buttons {
+    position: absolute; left: 5%; right: 5%; top: 76.5%;
+    display: flex; justify-content: center; gap: 18px; flex-wrap: wrap;
+  }
+  .act-btn {
+    flex: 0 1 232px; min-width: 128px; min-height: 84px;
+    border: 1px solid rgba(255,255,255,.28); cursor: pointer;
+    font-family: inherit; padding: 12px 14px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 7px;
+    transition: background-color .16s, transform .16s;
+  }
+  .act-btn:hover { transform: translateY(-2px); }
+  .act-btn .main { font-size: 15.5px; font-weight: bold; letter-spacing: .04em; }
+  .act-btn .sub { font-size: 12px; opacity: .78; }
+  .act-btn .sub, .act-btn .main { text-shadow: 1px 1px rgba(0,0,0,.6); }
+
+  /* ---------- 移动端 ---------- */
+  @media (max-width: 640px) {
+    #card { left: 4%; right: 4%; top: 8%; height: 56%; padding: 18px 16px 14px; }
+    #buttons { top: 68%; left: 5%; right: 5%; gap: 10px; }
+    .act-btn { flex: 1 1 100%; min-height: 62px; padding: 9px 12px; }
+    .act-btn .main { font-size: 14.5px; }
+    .act-btn .sub { font-size: 11px; }
+    #back { top: 2.6%; height: 30px; width: 96px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg"></canvas>
+  <button id="back" class="hidden">← 返回</button>
+  <div id="card">
+    <div id="tag"></div>
+    <h1 id="title"></h1>
+    <div id="rule"></div>
+    <p id="body"></p>
+  </div>
+  <div id="buttons"></div>
+</div>
+
+<script>
+"use strict";
+/* ==================================================================
+   第 1 段：通用绘图小工具（与 tkinter 原作一一对应）
+   ================================================================== */
+function mulberry32(seed) {            // 固定种子随机数：保证每次重绘位置一致
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hexToRgb(c) { c = c.replace("#", ""); return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)]; }
+function mix(c1, c2, ratio) {
+  const a = hexToRgb(c1), b = hexToRgb(c2);
+  return "rgb(" + Math.round(a[0]+(b[0]-a[0])*ratio) + "," + Math.round(a[1]+(b[1]-a[1])*ratio) + "," + Math.round(a[2]+(b[2]-a[2])*ratio) + ")";
+}
+function vgradient(ctx, w, h, top, bottom) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, top); g.addColorStop(1, bottom);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+}
+function glow(ctx, cx, cy, r, color, layers) {   // 发光光晕：径向渐变柔光
+  const R = r * (1 + 2.2);
+  const g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, R);
+  const rgb = hexToRgb(color);
+  g.addColorStop(0, "rgba(" + rgb.join(",") + ",0.95)");
+  g.addColorStop(0.45, "rgba(" + rgb.join(",") + ",0.32)");
+  g.addColorStop(1, "rgba(" + rgb.join(",") + ",0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+}
+function pine(ctx, x, baseY, height, width, color) {  // 松树：三层三角形 + 树干
+  ctx.fillStyle = color;
+  for (let i = 0; i < 3; i++) {
+    const f = i / 3;
+    const top = baseY - height + height * 0.34 * i;
+    const half = width * (0.45 + f * 0.28);
+    ctx.beginPath();
+    ctx.moveTo(x, top); ctx.lineTo(x - half, top + height * 0.45); ctx.lineTo(x + half, top + height * 0.45);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillRect(x - width * 0.05, baseY - height * 0.12, width * 0.1, height * 0.12);
+}
+function bookshelf(ctx, x0, y0, x1, y1, rnd) {       // 一面书架：木框 + 分层 + 小书本
+  ctx.fillStyle = "#3a2416"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = "#20130b"; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  const rows = 4;
+  const palette = ["#8c3b3b", "#3b5f8c", "#6b4a8c", "#8c7a3b", "#3b8c6b", "#8c5a3b", "#5c5c66"];
+  for (let r = 0; r < rows; r++) {
+    const top = y0 + (y1 - y0) * r / rows;
+    const bottom = y0 + (y1 - y0) * (r + 1) / rows;
+    const shelfY = bottom - 6;
+    ctx.fillStyle = "#4d2f1c"; ctx.fillRect(x0, shelfY, x1 - x0, 6);
+    let bx = x0 + 8;
+    while (bx < x1 - 14) {
+      const bw = 7 + Math.floor(rnd() * 9);
+      const bh = 26 + Math.floor(rnd() * Math.max(1, Math.floor((bottom - top) * 0.62) - 26));
+      ctx.fillStyle = palette[Math.floor(rnd() * palette.length)];
+      ctx.fillRect(bx, shelfY - bh, bw, bh);
+      bx += bw + 3;
+    }
+  }
+}
+function floatingDust(ctx, w, h, rnd, count, color, yLow, yHigh) {  /**** 空气中的浮尘 / 萤火 */
+  const rgb = hexToRgb(color);
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * w;
+    const y = h * (yLow + rnd() * (yHigh - yLow));
+    const r = 1.0 + rnd() * 1.6;
+    ctx.fillStyle = "rgba(" + rgb.join(",") + ",0.8)";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+/* ==================================================================
+   第 2 段：背景绘制（9 页各一张，色调彼此区分）
+   ================================================================== */
+function paintTitle(ctx, w, h) {           // 标题页：夜空、星、远山、发光的门
+  const rnd = mulberry32(7);
+  vgradient(ctx, w, h, "#05070f", "#1b2a4a");
+  for (let i = 0; i < 90; i++) {           // 星星
+    const x = rnd() * w, y = rnd() * h * 0.7, r = 0.6 + rnd() * 1.2;
+    ctx.fillStyle = mix("#ffffff", "#9fd0ff", rnd());
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "#0c1220";               // 左山
+  ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.28, h * 0.62); ctx.lineTo(w * 0.52, h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#0a0f1c";               // 右山
+  ctx.beginPath(); ctx.moveTo(w * 0.45, h); ctx.lineTo(w * 0.78, h * 0.55); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  const cx = w / 2, cy = h * 0.46;         // 浮空的门
+  ctx.fillStyle = "#0d1b33"; ctx.fillRect(cx - 52, cy - 84, 104, 168);
+  ctx.strokeStyle = "#c9b27a"; ctx.lineWidth = 3; ctx.strokeRect(cx - 52, cy - 84, 104, 168);
+  glow(ctx, cx, cy, 10, "#ffe9b0", 6);
+  floatingDust(ctx, w, h, rnd, 40, "#ffe9b0", 0.3, 0.95);
+}
+function paintDoorway(ctx, w, h) {         // 场景选择页：走廊尽头的两扇门
+  const rnd = mulberry32(11);
+  vgradient(ctx, w, h, "#101423", "#2a2233");
+  ctx.fillStyle = "#141019"; ctx.fillRect(0, h * 0.72, w, h * 0.28);      // 地板
+  ctx.strokeStyle = "#2b2334"; ctx.lineWidth = 1;
+  for (let i = 1; i < 7; i++) {                                            // 地板透视线
+    const t = i / 7;
+    ctx.beginPath(); ctx.moveTo(w * (0.5 - 0.5 * t), h); ctx.lineTo(w * (0.5 + 0.5 * t), h * 0.72); ctx.stroke();
+  }
+  [[w * 0.28, "#1d3c2e", "#7fe3a8"], [w * 0.72, "#3a2a17", "#ffcf85"]].forEach(([cx, color, gc]) => {
+    const top = h * 0.24, bot = h * 0.80;
+    ctx.fillStyle = color; ctx.fillRect(cx - 88, top, 176, bot - top);
+    ctx.strokeStyle = "#c9b27a"; ctx.lineWidth = 3; ctx.strokeRect(cx - 88, top, 176, bot - top);
+    ctx.fillStyle = "#05070c"; ctx.fillRect(cx - 74, top + 12, 148, bot - 6 - (top + 12));
+    glow(ctx, cx, (top + bot) / 2, 26, gc, 7);
+  });
+  floatingDust(ctx, w, h, rnd, 50, "#cfd6ff", 0.1, 0.9);
+}
+function paintForest(ctx, w, h) {          // 森林：墨绿夜色、月亮、层叠松林与雾
+  const rnd = mulberry32(3);
+  vgradient(ctx, w, h, "#071a24", "#123528");
+  glow(ctx, w * 0.78, h * 0.20, 34, "#e8f6c8", 6);                         // 月亮
+  for (let i = 0; i < 3; i++) {                                            // 远山
+    ctx.fillStyle = mix("#0d2b2a", "#061418", i / 3);
+    ctx.beginPath(); ctx.moveTo(0, h * 0.68); ctx.lineTo(w * (0.2 + i * 0.3), h * (0.44 + i * 0.05)); ctx.lineTo(w, h * 0.68); ctx.closePath(); ctx.fill();
+  }
+  [[9, 0.55, "#0c2b26"], [8, 0.8, "#08201d"], [7, 1.15, "#04120f"]].forEach(([count, scale, color], layer) => {
+    const base = h * (0.70 + layer * 0.09);
+    for (let i = 0; i < count; i++) {
+      const x = w * (i + rnd() * 0.6) / count;
+      pine(ctx, x, base, h * 0.30 * scale, w * 0.07 * scale, color);
+    }
+  });
+  ctx.fillStyle = "#05100d"; ctx.fillRect(0, h * 0.88, w, h * 0.12);       // 近处地面
+  for (let i = 0; i < 5; i++) {                                            // 雾带
+    const y = h * (0.72 + i * 0.045);
+    ctx.fillStyle = "rgba(" + hexToRgb(mix("#9fd8c8", "#000000", 0.55)).join(",") + ",0.28)";
+    ctx.fillRect(0, y, w, h * 0.035);
+  }
+  floatingDust(ctx, w, h, rnd, 34, "#bdf7c8", 0.55, 0.95);                 // 萤火
+}
+function paintLibrary(ctx, w, h) {         // 图书馆：暖棕书架长廊、拱窗与光柱
+  const rnd = mulberry32(5);
+  vgradient(ctx, w, h, "#2a1a0f", "#6a4526");
+  bookshelf(ctx, 0, h * 0.10, w * 0.22, h * 0.86, rnd);                    // 左书架
+  bookshelf(ctx, w * 0.78, h * 0.10, w, h * 0.86, rnd);                    // 右书架
+  const cx = w / 2, cy = h * 0.52;                                          // 尽头拱窗
+  ctx.fillStyle = "#f3d9a0"; ctx.fillRect(cx - 70, cy - 20, 140, 170);
+  ctx.strokeStyle = "#3a2416"; ctx.lineWidth = 4; ctx.strokeRect(cx - 70, cy - 20, 140, 170);
+  ctx.beginPath(); ctx.arc(cx, cy + 20, 70, Math.PI, 0); ctx.lineTo(cx + 70, cy + 20); ctx.closePath();
+  ctx.fillStyle = "#f3d9a0"; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(255,230,176,0.26)";                                 // 光柱
+  ctx.beginPath(); ctx.moveTo(cx - 70, cy + 150); ctx.lineTo(cx + 70, cy + 150);
+  ctx.lineTo(w * 0.86, h); ctx.lineTo(w * 0.14, h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#1d1209"; ctx.fillRect(0, h * 0.86, w, h * 0.14);       // 地板
+  ctx.strokeStyle = "#3a2416"; ctx.lineWidth = 1;
+  for (let i = 2; i < 9; i++) {                                             // 地板缝
+    const t = i / 9;
+    ctx.beginPath(); ctx.moveTo(w * (0.5 - 0.5 * t), h); ctx.lineTo(w * (0.5 + 0.5 * t), h * 0.86); ctx.stroke();
+  }
+  floatingDust(ctx, w, h, rnd, 46, "#ffe9c0", 0.1, 0.9);                   // 浮尘
+}
+function paintLake(ctx, w, h) {            // 结局 1-1：月光湖（青绿、温柔）
+  const rnd = mulberry32(21);
+  vgradient(ctx, w, h, "#04202e", "#0d4a44");
+  glow(ctx, w * 0.5, h * 0.24, 40, "#dff9e6", 6);
+  ctx.fillStyle = "#0a3b45";
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.79, w * 0.38, h * 0.19, 0, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {                                            // 湖面月光倒影
+    ctx.fillStyle = mix("#cdf6ff", "#0a3b45", i / 6);
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * (0.68 + i * 0.028), w * Math.max(0.14 - i * 0.03, 0.012), h * 0.02, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#07313a"; ctx.lineWidth = 2;
+  for (let i = 0; i < 7; i++) {                                            // 岸边芦苇
+    const x = w * (0.06 + i * 0.14);
+    ctx.beginPath(); ctx.moveTo(x, h * 0.72); ctx.lineTo(x + (rnd() * 16 - 8), h * 0.58); ctx.stroke();
+  }
+  floatingDust(ctx, w, h, rnd, 60, "#ccffe4", 0.15, 0.75);                 // 萤火
+}
+function paintCanopy(ctx, w, h) {          // 结局 1-2：树顶俯瞰（橙紫、开阔）
+  const rnd = mulberry32(22);
+  vgradient(ctx, w, h, "#241a4d", "#e0763f");
+  glow(ctx, w * 0.34, h * 0.44, 46, "#ffd08a", 7);                         // 落日
+  for (let i = 0; i < 9; i++) {                                            // 云海
+    const y = h * (0.56 + i * 0.045);
+    ctx.fillStyle = mix("#ffd7b0", "#3a2a5c", i / 9);
+    ctx.beginPath(); ctx.ellipse(w * 0.5, y, w * (0.45 - i * 0.02), h * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "#1a1330";
+  for (let i = 0; i < 5; i++) {                                            // 远处村落
+    const x = w * (0.12 + i * 0.19);
+    ctx.beginPath(); ctx.moveTo(x, h * 0.86); ctx.lineTo(x + w * 0.05, h * 0.80); ctx.lineTo(x + w * 0.10, h * 0.86); ctx.closePath(); ctx.fill();
+  }
+  pine(ctx, w * 0.93, h, h * 0.55, w * 0.10, "#170f28");                   // 前景树枝
+  floatingDust(ctx, w, h, rnd, 26, "#ffe6b8", 0.1, 0.5);
+}
+function paintCave(ctx, w, h) {            // 结局 1-3：洞穴深处（冷灰、紧张）
+  const rnd = mulberry32(23);
+  vgradient(ctx, w, h, "#05070a", "#1b1f26");
+  ctx.fillStyle = "#0a0d12";                                               // 左岩壁
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, h); ctx.lineTo(w * 0.42, h * 0.92); ctx.lineTo(w * 0.40, h * 0.10); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(w * 0.58, h * 0.92); ctx.lineTo(w * 0.60, h * 0.10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#141922";                                               // 洞顶
+  ctx.beginPath(); ctx.moveTo(w * 0.30, 0); ctx.lineTo(w * 0.70, 0); ctx.lineTo(w * 0.62, h * 0.55); ctx.lineTo(w * 0.38, h * 0.55); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#232a35";
+  for (let i = 0; i < 9; i++) {                                            // 钟乳石
+    const x = w * (0.16 + i * 0.085);
+    const len = h * (0.10 + rnd() * 0.16);
+    ctx.beginPath(); ctx.moveTo(x - 9, 0); ctx.lineTo(x + 9, 0); ctx.lineTo(x, len); ctx.closePath(); ctx.fill();
+  }
+  glow(ctx, w * 0.5, h * 0.66, 30, "#3d4a5c", 5);                          // 洞底微光
+  glow(ctx, w * 0.5 - 14, h * 0.70, 4, "#ffd34d", 3);                      // 一双眼睛
+  glow(ctx, w * 0.5 + 14, h * 0.70, 4, "#ffd34d", 3);
+  floatingDust(ctx, w, h, rnd, 20, "#4a5568", 0.3, 0.9);
+}
+function paintRift(ctx, w, h) {            // 结局 2-1：无字书与时空裂隙（神秘）
+  const rnd = mulberry32(24);
+  vgradient(ctx, w, h, "#120726", "#3b1550");
+  ctx.fillStyle = "#f2e6ff";                                               // 竖直裂隙
+  ctx.beginPath(); ctx.moveTo(w * 0.46, h * 0.06); ctx.lineTo(w * 0.54, h * 0.06);
+  ctx.lineTo(w * 0.60, h * 0.94); ctx.lineTo(w * 0.40, h * 0.94); ctx.closePath(); ctx.fill();
+  glow(ctx, w * 0.5, h * 0.5, 40, "#d9a8ff", 8);
+  const bookColors = ["#2b1b3d", "#3d2b1b", "#1b2b3d"];
+  for (let i = 0; i < 8; i++) {                                            // 被吸起的书
+    const x = w * (0.10 + rnd() * 0.80), y = h * (0.15 + rnd() * 0.62);
+    const ang = (rnd() * 70 - 35) * Math.PI / 180;
+    const size = 16 + rnd() * 14;
+    const dx = Math.cos(ang) * size, dy = Math.sin(ang) * size;
+    ctx.fillStyle = bookColors[Math.floor(rnd() * 3)];
+    ctx.strokeStyle = "#e9d8ff"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy);
+    ctx.lineTo(x + dx - 6, y + dy + 9); ctx.lineTo(x - 6, y + 9); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+  floatingDust(ctx, w, h, rnd, 44, "#e6c8ff", 0.05, 0.95);
+}
+function paintTower(ctx, w, h) {           // 结局 2-2：塔楼穹顶（深蓝、浪漫）
+  const rnd = mulberry32(25);
+  vgradient(ctx, w, h, "#060a24", "#1d2a63");
+  for (let i = 0; i < 110; i++) {                                          // 星空
+    const x = rnd() * w, y = rnd() * h * 0.78, r = 0.6 + rnd() * 1.4;
+    ctx.fillStyle = mix("#ffffff", "#bcd2ff", rnd());
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let i = 0; i < 4; i++) {                                            // 塔顶拱窗
+    const x0 = w * (0.10 + i * 0.22);
+    ctx.fillStyle = "#0b1130";
+    ctx.fillRect(x0, h * 0.62, w * 0.14, h * 0.28);
+    ctx.beginPath(); ctx.arc(x0 + w * 0.07, h * 0.62, w * 0.07, Math.PI, 0); ctx.closePath(); ctx.fill();
+  }
+  const cx = w / 2, cy = h * 0.44;                                          // 占星仪
+  ctx.strokeStyle = "#c9b27a"; ctx.lineWidth = 2;
+  [30, 52, 74].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); });
+  glow(ctx, cx, cy, 9, "#fff3c4", 5);
+  ctx.fillStyle = "#0a0d1e"; ctx.fillRect(0, h * 0.90, w, h * 0.10);
+}
+function paintTea(ctx, w, h) {             // 结局 2-3：守夜人的深夜茶室（暖橙）
+  const rnd = mulberry32(26);
+  vgradient(ctx, w, h, "#241408", "#7a4a22");
+  ctx.fillStyle = "rgba(255,220,160,0.30)";                                 // 台灯光锥
+  ctx.beginPath(); ctx.moveTo(w * 0.16, h); ctx.lineTo(w * 0.30, h * 0.26); ctx.lineTo(w * 0.44, h); ctx.closePath(); ctx.fill();
+  glow(ctx, w * 0.30, h * 0.28, 22, "#ffe0a0", 6);                          // 灯
+  ctx.fillStyle = "#4a2c14"; ctx.fillRect(w * 0.46, h * 0.62, w * 0.42, h * 0.04);   // 桌面
+  ctx.fillStyle = "#3a2110"; ctx.fillRect(w * 0.52, h * 0.66, w * 0.06, h * 0.26);
+  ctx.fillRect(w * 0.76, h * 0.66, w * 0.06, h * 0.26);
+  [[w * 0.60, h * 0.58], [w * 0.70, h * 0.60]].forEach(([cx, cy]) => {      // 两杯热茶
+    ctx.fillStyle = "#f6e2c0";
+    ctx.beginPath(); ctx.arc(cx, cy + 4, 12, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#c9a06a";
+    ctx.beginPath(); ctx.ellipse(cx, cy - 10, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffe9c8"; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {                                           // 热气
+      ctx.beginPath(); ctx.arc(cx - 4 + i * 5, cy - 23, 6, Math.PI, 0); ctx.stroke();
+    }
+  });
+  ctx.fillStyle = "#e8d7b4";
+  for (let i = 0; i < 7; i++) {                                            // 散落的书页
+    const x = w * 0.10 + rnd() * w * 0.80, y = h * 0.70 + rnd() * h * 0.25;
+    ctx.fillRect(x, y, 22, 16);
+  }
+  ctx.fillStyle = "#160c05"; ctx.fillRect(0, h * 0.94, w, h * 0.06);
+}
+
+/* ==================================================================
+   第 3 段：剧情数据（文案与原作逐字一致）
+   ================================================================== */
+const SCENES = {
+  forest: {
+    painter: paintForest, accent: "#9ff2d0",
+    tag: "第一幕 · 迷雾森林", title: "你走进了没有路标的森林",
+    intro: "雾从脚踝往上爬，松树把月亮切成碎片。空气里有湿泥与松脂的味道，\n远处的水声一会儿在左，一会儿在右 —— 它似乎在等你做决定。",
+    actions: [
+      { label: "沿溪流往深处走", hint: "水声会带你去它想去的地方", ending: "lake" },
+      { label: "攀上最高的那棵橡树", hint: "看得远的人，才知道路在哪", ending: "canopy" },
+      { label: "拨开灌木，探进洞穴", hint: "最黑的地方藏着最旧的东西", ending: "cave" },
+    ],
+  },
+  library: {
+    painter: paintLibrary, accent: "#ffdba8",
+    tag: "第一幕 · 午夜图书馆", title: "你在闭馆后留在了图书馆",
+    intro: "落地灯把走廊切成一格一格，两侧书架高得看不见顶。\n钟敲过十二下之后，书本开始小声说话 —— 像在商量该给谁看哪一页。",
+    actions: [
+      { label: "抽出那本无字的黑皮书", hint: "空白，往往是最满的一页", ending: "rift" },
+      { label: "顺着螺旋楼梯上塔楼", hint: "越高的地方，答案越安静", ending: "tower" },
+      { label: "蹲下，捡起散落的书页", hint: "被丢掉的东西也需要有人读", ending: "tea" },
+    ],
+  },
+};
+const ENDINGS = {
+  lake:   { painter: paintLake,   accent: "#9ff2d0", tag: "· 邂逅结局 ·", title: "月下的萤火集会",
+    body: "溪水把你带到一片看不见对岸的湖。雾散开的瞬间，萤火虫从草丛里升起来，\n成千上万，像有人把银河揉碎撒在了水面上。\n\n它们绕着你转了三圈，然后排成一行，指向湖心那块长满青苔的石头 ——\n上面刻着一行字：「欢迎回来，走得慢的人。」你忽然想不起来，\n自己究竟是第一次来这里，还是第很多次。\n\n你在湖边坐下，直到月亮移到松树顶上，才想起该回去了。" },
+  canopy: { painter: paintCanopy, accent: "#ffc98a", tag: "· 视野结局 ·", title: "云海之上的地图",
+    body: "你爬到树顶时，森林忽然矮了下去。云在脚下翻，落日把云染成铁的红色，\n远处有一座亮着灯的木屋，烟囱正吐出笔直的一线白烟。\n\n树杈上钉着一只旧铁盒，里面是一张手绘地图：溪流、洞穴、湖、木屋，\n边角写着一行褪色的字 ——「给下一个敢爬上来的人」。\n你把地图收好，忽然明白森林从来不是迷宫，只是没人从高处看过它。\n\n你朝木屋的方向走去；这一次，你知道路。" },
+  cave:   { painter: paintCave,   accent: "#ffd34d", tag: "· 惊魂结局 ·", title: "洞里那双眼睛",
+    body: "越往里走，声音越湿。手电的光被黑暗吃掉大半，只剩脚下一小圈。\n然后你看见了那双眼睛 —— 不高，齐你的胸口，黄得发亮，一动不动。\n\n你没有跑。你慢慢蹲下，把背包里的火腿放到地上，然后一步一步退回去。\n身后的狼没有追。它叼起食物，转身走进更深的黑里，像是早就习惯了\n人类来这里，又离开这里。\n\n你爬出洞口时天已经亮了。森林还是那片森林，但你从此知道：\n有些黑暗，只是还没被人好好对待过。" },
+  rift:   { painter: paintRift,   accent: "#e0b0ff", tag: "· 秘闻结局 ·", title: "无字之书的裂隙",
+    body: "书脊冰得像从井里捞上来。你翻开第一页 —— 空白；第二页 —— 还是空白。\n翻到第七页时，纸面裂开一道紫色的口子，风从里面吹出来，带着旧墨和雨的味道。\n\n书架上的书一齐脱离了原位，绕着你慢慢旋转。你看见书页里浮出许多城市：\n有的沉在海底，有的倒挂在天上。它们都在等一个读者，而读者恰好是你。\n\n你把手伸进裂隙，又猛地缩回来，把书合上塞回原位。\n图书馆安静下来。你喘着气笑了 —— 有些答案，知道了就得负责，\n而今晚你还没准备好。" },
+  tower:  { painter: paintTower,  accent: "#bcd2ff", tag: "· 星海结局 ·", title: "塔楼顶上的占星仪",
+    body: "螺旋楼梯一共有一百八十七级，你数了。塔顶的门没锁，推开就是整片夜空。\n一台黄铜占星仪立在正中，三个环缓缓转着，像有人一直在给它上弦。\n\n你把眼睛凑上目镜：星星不再是点，而是一条条划过天幕的细线。\n铜牌上刻着：「所有尚未发生的事，都已经写在上面 —— 只是还没排好顺序。」\n\n你花了整夜把环对齐。第一缕晨光落进来时，你在镜里看见的不再是星星，\n而是这座图书馆、这片森林，和一个正推开门的自己。" },
+  tea:    { painter: paintTea,    accent: "#ffdba8", tag: "· 守夜结局 ·", title: "守夜人的两杯茶",
+    body: "书页散在过道中央，像谁慌张地跑过。你一张张捡起来，\n发现它们不属于同一本书：菜谱、航海日志、一封没寄出的信。\n\n走廊尽头的小房间里亮着灯。一位戴老花镜的守夜人正在摆两只杯子，\n抬头看见你，笑了一下：「每年都有人来捡，只有你会捡完。」\n\n茶很烫，话很慢。他讲哪一排书架会在下雨天响，哪本书每年都会被翻到同一页。\n天亮时他把那叠书页推给你：「它们现在有读者了。」\n你走出图书馆，第一次觉得深夜也可以很暖。" },
+};
+const TYPE_SPEED = 22;                      // 逐字显示间隔（毫秒），与原作一致
+
+/* ==================================================================
+   第 4 段：页面渲染与状态机
+   ================================================================== */
+const canvas = document.getElementById("bg");
+const ctx = canvas.getContext("2d");
+const el = {
+  back: document.getElementById("back"),
+  tag: document.getElementById("tag"),
+  title: document.getElementById("title"),
+  rule: document.getElementById("rule"),
+  body: document.getElementById("body"),
+  card: document.getElementById("card"),
+  buttons: document.getElementById("buttons"),
+  stage: document.getElementById("stage"),
+};
+const state = { painter: null, currentScene: null };
+let typeTimer = null;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (state.painter) state.painter(ctx, window.innerWidth, window.innerHeight);
+}
+window.addEventListener("resize", resize);
+
+function drawBackground(painter) { state.painter = painter; resize(); }
+
+function stopTypewriter() { if (typeTimer) { clearInterval(typeTimer); typeTimer = null; } }
+function typewrite(fullText) {
+  stopTypewriter();
+  el.body.textContent = "";
+  let pos = 0;
+  typeTimer = setInterval(() => {
+    pos += 1;
+    el.body.textContent = fullText.slice(0, pos);
+    if (pos >= fullText.length) stopTypewriter();
+  }, TYPE_SPEED);
+}
+el.stage.addEventListener("click", (e) => {            // 点一下画面：跳过打字机
+  if (typeTimer && !e.target.closest("button")) {
+    stopTypewriter();
+    el.body.textContent = el.body.dataset.full || "";
+  }
+});
+
+function setCard({ tag = "", title = "", body = "", accent = "#cfe6ff" }) {
+  el.tag.textContent = tag; el.tag.style.color = accent;
+  el.title.textContent = title;
+  el.rule.style.background = accent;
+  el.body.dataset.full = body;
+  el.body.textContent = "";
+  if (body) typewrite(body);
+}
+function setButtons(list) {
+  el.buttons.innerHTML = "";
+  list.forEach(b => {
+    const btn = document.createElement("button");
+    btn.className = "act-btn";
+    btn.style.background = b.fill;
+    btn.style.color = b.fg;
+    btn.addEventListener("mouseenter", () => { btn.style.background = b.hover; });
+    btn.addEventListener("mouseleave", () => { btn.style.background = b.fill; });
+    const main = document.createElement("span"); main.className = "main"; main.textContent = b.text;
+    btn.appendChild(main);
+    if (b.sub) { const sub = document.createElement("span"); sub.className = "sub"; sub.textContent = b.sub; btn.appendChild(sub); }
+    btn.addEventListener("click", b.cmd);
+    el.buttons.appendChild(btn);
+  });
+}
+function setBack(show, cmd) {
+  el.back.classList.toggle("hidden", !show);
+  if (show) { el.back.onclick = () => { stopTypewriter(); cmd(); }; }
+}
+
+/* ---------- 各页面 ---------- */
+function showTitle() {
+  drawBackground(paintTitle);
+  setCard({ tag: "一次只有两扇门的夜行", title: "森林与图书馆",
+    body: "午夜零点，你站在一条走廊的尽头。左边那扇门后是松脂与雾，\n右边那扇门后是纸与灯。\n\n两扇门都只开一次。推开之前，先问问自己：\n今晚你想听见风声，还是翻书声？", accent: "#ffe9b0" });
+  setButtons([{ text: "推开一扇门", sub: "开始这场夜行", fill: "#1f3a5c", hover: "#2f5686", fg: "#eaf6ff", cmd: showSceneSelect }]);
+  setBack(false);
+}
+function showSceneSelect() {
+  drawBackground(paintDoorway);
+  setCard({ tag: "序章 · 两扇门", title: "你要推开哪一扇？",
+    body: "左边的门缝里渗出雾气，右边的门缝里漏出灯光。选一个，另一个就会消失。", accent: "#cfd6ff" });
+  setButtons([
+    { text: "迷雾森林", sub: "有月亮、松树和说不清的水声", fill: "#1d4a37", hover: "#2b6b50", fg: "#dfffe9", cmd: () => showScene("forest") },
+    { text: "午夜图书馆", sub: "有书架、浮尘和读不完的页", fill: "#54371b", hover: "#77502a", fg: "#fff0d8", cmd: () => showScene("library") },
+  ]);
+  setBack(false);
+}
+function showScene(key) {
+  const scene = SCENES[key];
+  state.currentScene = key;
+  drawBackground(scene.painter);
+  setCard({ tag: scene.tag, title: scene.title, body: scene.intro, accent: scene.accent });
+  setButtons(scene.actions.map(act => ({
+    text: act.label, sub: act.hint, fill: "#2a3350", hover: "#3d4b74", fg: "#eef2ff",
+    cmd: () => showEnding(act.ending),
+  })));
+  setBack(true, showSceneSelect);
+}
+function showEnding(key) {
+  const e = ENDINGS[key];
+  drawBackground(e.painter);
+  setCard({ tag: e.tag, title: e.title, body: e.body, accent: e.accent });
+  setButtons([
+    { text: "回到分岔路口", sub: "在这个场景里换一种行为", fill: "#274b63", hover: "#356b8c", fg: "#eaf6ff", cmd: () => showScene(state.currentScene) },
+    { text: "换个场景重新来", sub: "回到最开始的两扇门", fill: "#3a2f52", hover: "#54437a", fg: "#eee6ff", cmd: showSceneSelect },
+    { text: "结束这场旅程", sub: "合上书，离开", fill: "#5a2a2a", hover: "#7d3a3a", fg: "#ffeaea", cmd: showTitle },
+  ]);
+  setBack(true, showSceneSelect);
+}
+showTitle();
+</script>
+</body>
+</html>
