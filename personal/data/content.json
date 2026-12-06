@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T09:16:55.164119+00:00",
+  "updatedAt": "2026-12-06T09:22:19.608721+00:00",
   "sections": {
     "profile": {
       "blocks": []
@@ -9,7 +9,13 @@
       "blocks": []
     },
     "portfolio": {
-      "blocks": []
+      "blocks": [
+        {
+          "id": "dd4f3202-5d0a-4970-9608-8486f3577192",
+          "type": "text",
+          "text": "你们好呀"
+        }
+      ]
     },
     "sharing": {
       "blocks": []
