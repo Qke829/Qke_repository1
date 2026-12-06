@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>小猪迷宫 · 小甜视频</title>
+<style>
+  :root{
+    --bg:#fff7ec; --panel:#ffffff; --ink:#3b2f25; --muted:#8a7a68;
+    --wall:#3b3b3b; --pass:#fdf6e3; --accent:#ff7a59; --blue:#2a7de1;
+    --gold:#ffce4a; --green:#3fb96b; --danger:#e0556b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(160deg,#fff7ec,#ffe9d6); color:var(--ink);
+    min-height:100vh; padding:18px;
+  }
+  .wrap{max-width:980px; margin:0 auto;}
+  h1{font-size:24px; margin:0 0 4px; letter-spacing:1px;}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:14px;}
+  .bar{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    background:var(--panel); padding:12px 14px; border-radius:14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.06); margin-bottom:14px;
+  }
+  .stat{background:var(--bg); border-radius:10px; padding:6px 12px; font-size:14px;}
+  .stat b{color:var(--accent);}
+  .stat .k{color:var(--muted); font-size:12px; margin-right:4px;}
+  button{
+    border:none; cursor:pointer; border-radius:10px; padding:8px 14px;
+    font-size:14px; font-weight:600; background:var(--bg); color:var(--ink);
+    transition:transform .08s ease, filter .15s ease;
+  }
+  button:hover{filter:brightness(.96)} button:active{transform:scale(.96)}
+  button.primary{background:var(--accent); color:#fff;}
+  button.ghost{background:#fff; border:1px solid #f0d9c4;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  select{padding:8px 10px; border-radius:10px; border:1px solid #f0d9c4; background:#fff; font-size:14px;}
+  .stage{position:relative; display:flex; justify-content:center;}
+  canvas{
+    background:var(--pass); border-radius:14px; touch-action:none;
+    box-shadow:0 10px 30px rgba(0,0,0,.10); max-width:100%; height:auto;
+  }
+  .legend{display:flex; gap:18px; flex-wrap:wrap; margin:14px 0; font-size:14px; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .hint{
+    min-height:20px; text-align:center; color:var(--accent); font-size:14px; margin:6px 0;
+    font-weight:600;
+  }
+  .overlay{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(30,20,10,.45); border-radius:14px; padding:20px;
+  }
+  .overlay.show{display:flex;}
+  .card{
+    background:#fff; border-radius:18px; padding:22px 26px; text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.25); max-width:360px; width:100%;
+    animation:pop .25s ease;
+  }
+  @keyframes pop{from{transform:scale(.85); opacity:0} to{transform:scale(1); opacity:1}}
+  .card h2{margin:0 0 6px; font-size:22px;}
+  .card p{margin:6px 0; color:var(--muted); font-size:15px;}
+  .card .big{font-size:30px; font-weight:800; color:var(--accent); margin:8px 0;}
+  .card .rec{color:var(--green); font-weight:700;}
+  .video{
+    margin:14px auto 6px; width:240px; height:135px; border-radius:12px;
+    background:radial-gradient(circle at 50% 40%,#2a2a3a,#11121c);
+    display:flex; align-items:center; justify-content:center; position:relative;
+    box-shadow:inset 0 0 0 4px #444;
+  }
+  .video .play{
+    width:54px; height:54px; border-radius:50%; background:var(--accent);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-size:24px;
+  }
+  .card .row{display:flex; gap:10px; justify-content:center; margin-top:14px;}
+  footer{text-align:center; color:var(--muted); font-size:12px; margin-top:18px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐷 小猪迷宫 · 小甜视频</h1>
+  <div class="sub">为小猪画一条路线，绕开「凉拌牛💩」、不能穿过墙，抵达「小甜视频」。松手后路线会自动拉直成一条沿走廊的干净折线，越短越好，挑战每关历史最短距离！</div>
+
+  <div class="bar">
+    <div class="stat"><span class="k">关卡</span><b id="lvl">1</b> / <span id="totalLbl">50</span></div>
+    <div class="stat"><span class="k">本次距离</span><b id="dist">0.0</b></div>
+    <div class="stat"><span class="k">历史最短</span><b id="best">—</b></div>
+    <select id="levelSel" title="选择已解锁关卡"></select>
+    <button class="ghost" id="prevBtn">上一关</button>
+    <button class="ghost" id="nextBtn">下一关</button>
+    <button class="ghost" id="clearBtn">清空路线</button>
+    <button class="ghost" id="clearAllBtn">清空记录</button>
+    <button class="primary" id="restartBtn">重玩本关</button>
+  </div>
+
+  <div class="hint" id="hint"></div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="card" id="card"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span>🐷 小猪（起点）</span>
+    <span>小甜视频（终点）</span>
+    <span>凉拌牛💩（障碍·碰到即失败）</span>
+    <span>🔵 你画的路线</span>
+  </div>
+
+  <footer>本地保存最短记录（localStorage）。迷宫按关卡种子生成，同一关每次一样。认真模式出品 🛠️</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 工具：可复现随机数 ----------
+  function mulberry32(seed){
+    return function(){
+      let t = seed += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- 迷宫生成（递归回溯，完美迷宫） ----------
+  function generateMaze(cols, rows, seed){
+    const W = 2*cols+1, H = 2*rows+1;
+    const grid = Array.from({length:H}, ()=> new Array(W).fill(1));
+    const rng = mulberry32(seed);
+    const visited = Array.from({length:rows}, ()=> new Array(cols).fill(false));
+    const stack = [[0,0]];
+    visited[0][0] = true; grid[1][1] = 0;
+    const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+    while(stack.length){
+      const [c,r] = stack[stack.length-1];
+      const nb = [];
+      for(const [dc,dr] of dirs){
+        const nc=c+dc, nr=r+dr;
+        if(nc>=0 && nc<cols && nr>=0 && nr<rows && !visited[nr][nc]) nb.push([nc,nr,dc,dr]);
+      }
+      if(nb.length===0){ stack.pop(); continue; }
+      const [nc,nr,dc,dr] = nb[Math.floor(rng()*nb.length)];
+      visited[nr][nc] = true;
+      grid[2*r+1+dr][2*c+1+dc] = 0; // 打通中间的墙
+      grid[2*nr+1][2*nc+1] = 0;
+      stack.push([nc,nr]);
+    }
+    return grid;
+  }
+
+  // ---------- 加环（braid）：拆掉部分内墙，制造多条通路，让绕开障碍有得选 ----------
+  function braid(grid, cols, rows, seed, p){
+    const rng = mulberry32(seed*3+5);
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      if(c+1<cols){ const wx=2*c+2, wy=2*r+1; if(grid[wy][wx]===1 && rng()<p) grid[wy][wx]=0; }
+      if(r+1<rows){ const wx=2*c+1, wy=2*r+2; if(grid[wy][wx]===1 && rng()<p) grid[wy][wx]=0; }
+    }
+  }
+
+  // ---------- 障碍放置 + 可解性校验（放一个就 BFS 验证一次，封死通路就撤回） ----------
+  function reachable(grid, cols, rows, sc, sr, gc, gr, obs){
+    const key=(c,r)=>c+","+r;
+    const q=[[sc,sr]]; const seen=new Set([key(sc,sr)]);
+    const dirs=[[0,-1],[0,1],[-1,0],[1,0]];
+    while(q.length){
+      const [c,r]=q.shift();
+      if(c===gc && r===gr) return true;
+      for(const [dc,dr] of dirs){
+        const nc=c+dc, nr=r+dr;
+        if(nc<0||nc>=cols||nr<0||nr>=rows) continue;
+        if(obs.has(key(nc,nr))) continue;
+        if(grid[2*r+1+dr][2*c+1+dc]!==0) continue; // 中间是墙，不通
+        if(seen.has(key(nc,nr))) continue;
+        seen.add(key(nc,nr)); q.push([nc,nr]);
+      }
+    }
+    return false;
+  }
+
+  function placeObstacles(grid, cols, rows, seed, count, sc, sr, gc, gr){
+    const rng = mulberry32(seed*7+13);
+    const cand = [];
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      if((c===sc&&r===sr)||(c===gc&&r===gr)) continue;
+      cand.push([c,r]);
+    }
+    // Fisher-Yates 洗牌
+    for(let i=cand.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=cand[i]; cand[i]=cand[j]; cand[j]=t; }
+    const obs = new Set();
+    for(const [c,r] of cand){
+      if(obs.size>=count) break;
+      obs.add(c+","+r);
+      if(!reachable(grid, cols, rows, sc, sr, gc, gr, obs)) obs.delete(c+","+r); // 封死就撤回
+    }
+    const gridObs = new Set();
+    obs.forEach(k=>{ const [c,r]=k.split(",").map(Number); gridObs.add((2*c+1)+","+(2*r+1)); });
+    return gridObs;
+  }
+
+  // ---------- 关卡参数：起步很小很简单，之后平滑递增 ----------
+  function levelParams(n){
+    const size = Math.min(7 + 2*Math.floor((n-1)/3), 23); // 7→23 平缓递增
+    const obstacles = Math.min(Math.floor((n-1)/3), 14);  // 前3关0障碍，逐步到14
+    return { cols:size, rows:size, obstacles };
+  }
+
+  // ---------- 终点随机：固定在左上角的小猪，随机刷新小甜视频 ----------
+  function manhattan(c1,r1,c2,r2){ return Math.abs(c1-c2)+Math.abs(r1-r2); }
+  function pickGoal(cols,rows,sc,sr,seed){
+    const rng=mulberry32(seed*11+29);
+    // 至少离起点半场，确保不会重合、不会贴脸
+    const minDist=Math.max(2, Math.floor(Math.min(cols,rows)/2));
+    const cand=[];
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      if(c===sc && r===sr) continue;
+      if(manhattan(sc,sr,c,r)>=minDist) cand.push([c,r]);
+    }
+    if(cand.length===0) return [cols-1, rows-1];
+    return cand[Math.floor(rng()*cand.length)];
+  }
+
+  // ---------- 线段检测：画线过程中任何一段穿过墙/障碍都判失败 ----------
+  function checkSegment(x1,y1,x2,y2){
+    const dx=x2-x1, dy=y2-y1, d=Math.hypot(dx,dy);
+    if(d<0.001) return null;
+    const step=cell*0.2;
+    const steps=Math.max(1, Math.ceil(d/step));
+    for(let i=1;i<=steps;i++){
+      const t=i/steps;
+      const x=x1+dx*t, y=y1+dy*t;
+      const g=gridOf(x,y);
+      if(g.gx<0||g.gy<0||g.gx>=W||g.gy>=H) continue;
+      if(grid[g.gy][g.gx]===1) return {type:'wall', gx:g.gx, gy:g.gy, x, y};
+      if(obstacleGrid.has(g.gx+","+g.gy)) return {type:'obs', gx:g.gx, gy:g.gy, x, y};
+    }
+    return null;
+  }
+
+  // ---------- 路线折线化：把弯绕曲线吸附到迷宫走廊，变成一条干净长折线 ----------
+  // 原理：手画曲线沿通道走，映射到「经过的单元格」取格中心，再去掉直行段（同行/同列）
+  //       中间的冗余点，只保留拐弯点和首尾。得到的折线严格沿走廊、绝不穿墙，且把手抖
+  //       完全吸收成直线段。比 RDP 更适合迷宫：RDP 用直线切角必穿墙，这里不会。
+  function snapToGrid(pts){
+    if(!pts || pts.length<2) return pts;
+    // 1) 映射为经过的单元格序列（grid 坐标），去掉连续重复格
+    const cells=[];
+    for(const p of pts){
+      const g=gridOf(p.x,p.y);
+      if(g.gx<0||g.gy<0||g.gx>=W||g.gy>=H) continue;
+      const last=cells[cells.length-1];
+      if(!last || last.gx!==g.gx || last.gy!==g.gy) cells.push({gx:g.gx, gy:g.gy});
+    }
+    if(cells.length<2) return pts;
+    // 2) 去掉直行段（同行或同列连续）中间的冗余点，只保留拐弯点 + 首尾
+    const simplified=[cells[0]];
+    for(let i=1;i<cells.length-1;i++){
+      const p=cells[i-1], c=cells[i], n=cells[i+1];
+      const collinear=(p.gy===c.gy && c.gy===n.gy) || (p.gx===c.gx && c.gx===n.gx);
+      if(!collinear) simplified.push(c);
+    }
+    simplified.push(cells[cells.length-1]);
+    // 3) 转像素：用单元格中心，保证折线沿网格线、绝不穿墙
+    const out=simplified.map(c=>({x:(c.gx+0.5)*cell, y:(c.gy+0.5)*cell}));
+    // 4) 保险：逐段采样检测穿墙/穿障碍，异常情况（理论不会发生）回退原曲线
+    for(let i=1;i<out.length;i++){
+      if(checkSegment(out[i-1].x, out[i-1].y, out[i].x, out[i].y)) return pts;
+    }
+    return out;
+  }
+
+  // ---------- 存档（localStorage） ----------
+  const BEST_KEY="xtsp_maze_best_v1";
+  const UNLOCK_KEY="xtsp_maze_unlocked_v1";
+  function loadBest(){ try{ return JSON.parse(localStorage.getItem(BEST_KEY)||"{}"); }catch(e){ return {}; } }
+  function saveBest(b){ localStorage.setItem(BEST_KEY, JSON.stringify(b)); }
+  function getBest(n){ const b=loadBest(); return (b[n]!=null)?b[n]:null; }
+  function setBest(n,v){ const b=loadBest(); if(b[n]==null||v<b[n]){ b[n]=v; saveBest(b); return true;} return false; }
+  function getUnlocked(){ const v=parseInt(localStorage.getItem(UNLOCK_KEY)||"1",10); return isNaN(v)?1:v; }
+  function unlock(n){ if(n>TOTAL) return; const u=getUnlocked(); if(n>u) localStorage.setItem(UNLOCK_KEY, String(n)); }
+
+  // ---------- 总关数：以后加关卡只需改这里（旧关迷宫形状与本地最短记录都不受影响）----------
+  const TOTAL = 50;
+
+  // ---------- 状态 ----------
+  const canvas=document.getElementById("cv");
+  const ctx=canvas.getContext("2d");
+  let level=1, cols, rows, grid, W, H, cell, pig, goal, obstacleGrid, path, drawing, result, animating, startTime, gc, gr, loseReason;
+
+  function setupLevel(n){
+    level=n;
+    const p=levelParams(n);
+    cols=p.cols; rows=p.rows;
+    const seed=n*1000+7;
+    grid=generateMaze(cols,rows,seed);
+    braid(grid,cols,rows,seed, Math.min(0.2 + n*0.004, 0.45));
+    const sc=0, sr=0;
+    const g=pickGoal(cols,rows,sc,sr,seed);
+    gc=g[0]; gr=g[1];
+    obstacleGrid=placeObstacles(grid,cols,rows,seed,p.obstacles,sc,sr,gc,gr);
+    W=2*cols+1; H=2*rows+1;
+    cell=Math.max(13, Math.floor(640/W));
+    pig={x:(2*sc+1+0.5)*cell, y:(2*sr+1+0.5)*cell};
+    goal={x:(2*gc+1+0.5)*cell, y:(2*gr+1+0.5)*cell};
+    path=[{x:pig.x,y:pig.y}]; drawing=false; result=null; animating=false; startTime=0; loseReason='';
+    setupCanvas(); draw(); updateHUD(); hideOverlay();
+  }
+
+  function setupCanvas(){
+    const dpr=window.devicePixelRatio||1;
+    canvas.width=W*cell*dpr; canvas.height=H*cell*dpr;
+    canvas.style.width=(W*cell)+"px"; canvas.style.height=(H*cell)+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+
+  function gridOf(x,y){
+    return { gx:Math.floor(x/cell), gy:Math.floor(y/cell) };
+  }
+  function getPos(e){
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*(W*cell/rect.width);
+    const y=(e.clientY-rect.top)*(H*cell/rect.height);
+    return {x,y};
+  }
+
+  // ---------- 绘制 ----------
+  function draw(pigPos){
+    ctx.fillStyle="#fdf6e3"; ctx.fillRect(0,0,W*cell,H*cell);
+    // 墙
+    ctx.fillStyle="#3b3b3b";
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ if(grid[y][x]===1) ctx.fillRect(x*cell,y*cell,cell,cell); }
+    // 障碍：浅棕圆底 + 💩 图标（"牛"保留文字、"屎"字用图标代替）；格子够大时直接写「凉拌牛💩」文字
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    obstacleGrid.forEach(k=>{
+      const [gx,gy]=k.split(",").map(Number);
+      const cx=(gx+0.5)*cell, cy=(gy+0.5)*cell;
+      ctx.fillStyle="#e9d3b0"; ctx.beginPath(); ctx.arc(cx,cy,cell*0.44,0,Math.PI*2); ctx.fill();
+      if(cell>=36){
+        ctx.font=(cell*0.30)+"px sans-serif"; ctx.fillStyle="#5b3a1e"; ctx.fillText("凉拌牛💩",cx,cy);
+      }else{
+        ctx.font=(cell*0.8)+"px serif"; ctx.fillText("💩",cx,cy);
+      }
+    });
+    // 终点：金色方块底 + 文字「小甜视频」（直接用文字，不再用 🎬 图标）
+    const gxg=2*gc+1, gyg=2*gr+1;
+    const cx=(gxg+0.5)*cell, cy=(gyg+0.5)*cell;
+    ctx.fillStyle="#ffe08a"; ctx.fillRect(gxg*cell+cell*0.08, gyg*cell+cell*0.08, cell*0.84, cell*0.84);
+    if(cell>=40){
+      ctx.font="bold "+(cell*0.26)+"px sans-serif"; ctx.fillStyle="#7a5a10"; ctx.fillText("小甜视频",cx,cy);
+    }else if(cell>=26){
+      ctx.font="bold "+(cell*0.5)+"px sans-serif"; ctx.fillStyle="#7a5a10"; ctx.fillText("甜",cx,cy);
+    }
+    // 路线
+    if(path.length>1){
+      ctx.strokeStyle="#2a7de1"; ctx.lineWidth=Math.max(3,cell*0.18);
+      ctx.lineJoin="round"; ctx.lineCap="round";
+      ctx.beginPath(); ctx.moveTo(path[0].x,path[0].y);
+      for(let i=1;i<path.length;i++) ctx.lineTo(path[i].x,path[i].y);
+      ctx.stroke();
+    }
+    // 猪
+    const pp = pigPos || pig;
+    ctx.font=(cell*0.9)+"px serif"; ctx.fillText("🐷",pp.x,pp.y);
+  }
+
+  function pathLength(){
+    let d=0; for(let i=1;i<path.length;i++) d+=Math.hypot(path[i].x-path[i-1].x, path[i].y-path[i-1].y);
+    return d/cell;
+  }
+  function getPointAt(prog){
+    const total=pathLength()*cell; let target=prog*total;
+    for(let i=1;i<path.length;i++){
+      const seg=Math.hypot(path[i].x-path[i-1].x, path[i].y-path[i-1].y);
+      if(target<=seg){ const t=seg===0?0:target/seg; return {x:path[i-1].x+(path[i].x-path[i-1].x)*t, y:path[i-1].y+(path[i].y-path[i-1].y)*t}; }
+      target-=seg;
+    }
+    return path[path.length-1];
+  }
+
+  // ---------- HUD / 弹窗 ----------
+  const elLvl=document.getElementById("lvl");
+  const elDist=document.getElementById("dist");
+  const elBest=document.getElementById("best");
+  const elHint=document.getElementById("hint");
+  const overlay=document.getElementById("overlay");
+  const card=document.getElementById("card");
+  const levelSel=document.getElementById("levelSel");
+
+  function updateHUD(){
+    elLvl.textContent=level;
+    elDist.textContent=pathLength().toFixed(1);
+    const b=getBest(level);
+    elBest.textContent=(b==null)?"—":b.toFixed(1);
+    // 关卡下拉
+    const u=getUnlocked();
+    levelSel.innerHTML="";
+    for(let i=1;i<=u;i++){
+      const o=document.createElement("option"); o.value=i; o.textContent="第 "+i+" 关";
+      if(i===level) o.selected=true; levelSel.appendChild(o);
+    }
+    document.getElementById("prevBtn").disabled = level<=1;
+    document.getElementById("nextBtn").disabled = level>=u;
+  }
+  function showHint(t){ elHint.textContent=t||""; }
+  function hideOverlay(){ overlay.classList.remove("show"); }
+
+  function showWin(dist, best, isNew){
+    card.innerHTML =
+      '<h2>🎉 通关！</h2>'+
+      '<div class="video"><div class="play">▶</div></div>'+
+      '<p>🐷 成功抵达小甜视频</p>'+
+      '<div class="big">距离 '+dist.toFixed(1)+'</div>'+
+      (isNew?'<p class="rec">🏆 新纪录！历史最短 '+best.toFixed(1)+'</p>'
+            :'<p>历史最短 '+best.toFixed(1)+'</p>')+
+      '<div class="row">'+
+        (level<TOTAL?'<button class="primary" id="goNext">进入下一关</button>':'<button class="primary" id="goNext">已是最后一关 🎊</button>')+
+        '<button class="ghost" id="replay">再玩一次</button>'+
+      '</div>';
+    overlay.classList.add("show");
+    document.getElementById("goNext").onclick=()=>{ if(level<TOTAL) setupLevel(level+1); else hideOverlay(); };
+    document.getElementById("replay").onclick=()=> setupLevel(level);
+  }
+  function showLose(reason){
+    const reasonText = reason==='wall'
+      ? '小猪穿过了迷宫的墙，失败！'
+      : '小猪踩到了凉拌牛💩，失败！';
+    card.innerHTML =
+      '<h2>💥 失败</h2>'+
+      '<p>'+reasonText+'</p>'+
+      '<div class="row">'+
+        '<button class="primary" id="retry">重新画路线</button>'+
+      '</div>';
+    overlay.classList.add("show");
+    document.getElementById("retry").onclick=()=> setupLevel(level);
+  }
+
+  // ---------- 交互 ----------
+  function onDown(e){
+    if(result) return;
+    const pos=getPos(e); const g=gridOf(pos.x,pos.y);
+    const sx=2*0+1, sy=2*0+1; // 起点格
+    if(g.gx===sx && g.gy===sy){ drawing=true; path=[{x:pig.x,y:pig.y}]; showHint(""); }
+    else { showHint("请从 🐷 出发，一路画到「小甜视频」终点"); }
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+  }
+  function onMove(e){
+    if(!drawing || result) return;
+    const pos=getPos(e);
+    const last=path[path.length-1];
+    // 线段采样：任何一段穿过墙/障碍都判失败
+    const hit=checkSegment(last.x,last.y,pos.x,pos.y);
+    if(hit){
+      path.push({x:hit.x,y:hit.y});
+      result="lose"; drawing=false; loseReason=hit.type;
+      onLose();
+      return;
+    }
+    const g=gridOf(pos.x,pos.y);
+    if(g.gx<0||g.gy<0||g.gx>=W||g.gy>=H) return;
+    const lastG=gridOf(last.x,last.y);
+    // 终点：必须是从合法通道格进入终点格
+    const gxg=2*gc+1, gyg=2*gr+1;
+    if(g.gx===gxg && g.gy===gyg){
+      // 即使命中终点，也要确保是从相邻通道过来，而不是穿墙瞬移
+      if(grid[lastG.gy][lastG.gx]===0){
+        path.push({x:goal.x,y:goal.y}); result="win"; drawing=false; onWin(); return;
+      }
+    }
+    if(Math.hypot(pos.x-last.x,pos.y-last.y) < cell*0.15) return; // 太近忽略
+    path.push(pos); draw(); updateHUD();
+  }
+  function onUp(){
+    drawing=false;
+    if(result) return;
+    // 兜底：若线尾已非常接近终点格中心，对齐终点并判胜利
+    const last=path[path.length-1];
+    if(last){
+      const gxg=2*gc+1, gyg=2*gr+1;
+      const cx=(gxg+0.5)*cell, cy=(gyg+0.5)*cell;
+      if(Math.hypot(last.x-cx, last.y-cy) < cell*0.6){
+        path[path.length-1]={x:goal.x, y:goal.y};
+        result="win"; onWin(); return;
+      }
+    }
+    // 未结算：自动拉直成沿走廊的折线（预览）
+    const s=snapToGrid(path); if(s && s.length>=2){ path=s; draw(); updateHUD(); }
+  }
+
+  function onWin(){
+    path=snapToGrid(path);
+    const dist=pathLength();
+    const isNew=setBest(level, dist);
+    const best=getBest(level);
+    unlock(level+1);
+    animating=true; startTime=0;
+    requestAnimationFrame(ts=>animatePig(ts, ()=>showWin(dist, best, isNew)));
+  }
+  function onLose(){
+    animating=true; startTime=0;
+    requestAnimationFrame(ts=>animatePig(ts, ()=>showLose(loseReason)));
+  }
+  function animatePig(ts, callback){
+    if(!startTime) startTime=ts;
+    const prog=Math.min((ts-startTime)/1200, 1);
+    draw(getPointAt(prog));
+    if(prog<1 && animating) requestAnimationFrame(ts2=>animatePig(ts2, callback));
+    else { animating=false; draw(path[path.length-1]); if(callback) callback(); }
+  }
+
+  canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onUp);
+
+  document.getElementById("clearBtn").onclick=()=>{ if(result) return; path=[{x:pig.x,y:pig.y}]; draw(); updateHUD(); showHint(""); };
+  document.getElementById("clearAllBtn").onclick=()=>{
+    if(!confirm("确定清空所有关卡的最佳成绩和通关记录？此操作不可恢复。")) return;
+    localStorage.removeItem(BEST_KEY);
+    localStorage.removeItem(UNLOCK_KEY);
+    setupLevel(1);
+    showHint("已清空记录，从第 1 关开始");
+  };
+  document.getElementById("restartBtn").onclick=()=> setupLevel(level);
+  document.getElementById("prevBtn").onclick=()=>{ if(level>1) setupLevel(level-1); };
+  document.getElementById("nextBtn").onclick=()=>{ const u=getUnlocked(); if(level<u) setupLevel(level+1); };
+  levelSel.onchange=(e)=> setupLevel(parseInt(e.target.value,10));
+
+  // ---------- 启动 ----------
+  setupLevel(1);
+})();
+</script>
+</body>
+</html>

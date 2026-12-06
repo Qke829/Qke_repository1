@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="O9LUYshi1fS1pLKERkpRyS">
+<head data-page-node-id="6CecAO6tGzgCakaIbPx8Bk">
+<meta charset="UTF-8" data-page-node-id="1J7mTFXLvwMcZTvhBmAbri" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="ix81ZUKNayZKTn1KVSFEQQ" />
+<title>个性问候生成器</title>
+<style>
+  :root {
+    --bg: #EEF2FB;
+    --card: #FFFFFF;
+    --primary: #4361EE;
+    --primary-dark: #3451CC;
+    --text: #1F2A44;
+    --muted: #6B7A99;
+    --border: #E3E9F5;
+    --soft: #F4F7FD;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 40px 18px 60px;
+    background: linear-gradient(160deg, #EEF2FB 0%, #F8FAFF 45%, #F1F5FD 100%);
+    color: var(--text);
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(67, 97, 238, .07);
+    padding: 26px 26px 22px;
+    margin-bottom: 18px;
+  }
+
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 4px; }
+  .label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 7px; }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 13px 15px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--text);
+    background: #FBFCFF;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  input[type="text"]:focus {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(67, 97, 238, .12);
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #FBFCFF;
+    color: var(--text);
+    font-size: 14px; cursor: pointer; user-select: none;
+    transition: all .18s ease;
+  }
+  .chip:hover { border-color: #C7D3F7; transform: translateY(-1px); }
+  .chip.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(67, 97, 238, .28);
+  }
+
+  .quick { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .quick span { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
+  .mini {
+    padding: 6px 12px; font-size: 13px; border-radius: 999px;
+    border: 1px dashed #C9D5F6; background: #fff; color: var(--primary);
+    cursor: pointer; transition: all .16s;
+  }
+  .mini:hover { background: var(--soft); border-style: solid; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  button.btn {
+    font-family: inherit; font-size: 15px; border: none; cursor: pointer;
+    border-radius: 12px; padding: 13px 24px; transition: all .18s ease;
+  }
+  .btn.primary {
+    background: var(--primary); color: #fff; font-weight: 700;
+    box-shadow: 0 8px 20px rgba(67, 97, 238, .28);
+  }
+  .btn.primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+  .btn.ghost { background: var(--soft); color: var(--primary); }
+  .btn.ghost:hover { background: #E4EBFC; }
+
+  .result {
+    white-space: pre-wrap;
+    line-height: 1.95;
+    font-size: 16px;
+    min-height: 190px;
+    background: linear-gradient(150deg, #F7F9FF 0%, #FFFFFF 60%, #F8FAFF 100%);
+    border: 1px dashed #D6DEF6;
+    border-radius: 16px;
+    padding: 22px 22px;
+    color: var(--text);
+  }
+  .result.empty { color: var(--muted); font-size: 14.5px; }
+  .result.flash { animation: pop .45s ease; }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(.99); }
+    to   { opacity: 1; transform: none; }
+  }
+  .meta { margin-top: 14px; font-size: 12.5px; color: var(--muted); min-height: 18px; }
+  footer { text-align: center; color: #9AA8C4; font-size: 12.5px; margin-top: 26px; }
+  @media (max-width: 560px) {
+    h1 { font-size: 24px; }
+    .card { padding: 20px 18px; }
+    .result { font-size: 15px; padding: 18px; }
+  }
+</style>
+</head>
+<body data-page-node-id="4ofCVROUDYuSMHTAqBEVL6">
+<div class="wrap" data-page-node-id="x1RqtN4POCBeaFDiBjktmX">
+  <h1 data-page-node-id="jhVllTLJd6mKvqadaWNyvk">✨ 个性问候生成器</h1>
+  <div class="sub" data-page-node-id="Ed33MRF6cLzgolOiW21lQK">告诉我你是谁、你爱什么、你想被怎么问候 —— 我来写。</div>
+
+  <div class="card" data-page-node-id="tH1aW7w7o72uGsdeNnfTKR">
+    <div class="field" data-page-node-id="sAyu2DmDvGA4wL3nkZ0dXZ">
+      <label class="label" for="name" data-page-node-id="6ZkWMt8j7MHrWjLdkHDFGx">① 你的名字</label>
+      <input type="text" id="name" placeholder="例如：小明 / Alex / 一位同学" autocomplete="off" data-page-node-id="C9hZY11aaCGnCJi3thDPtP" />
+      <div class="hint" data-page-node-id="CZCzoQjvMEEAOAVlffHHSc">留空我就叫你「你」。</div>
+    </div>
+
+    <div class="field" data-page-node-id="M4EtkjF2opNkOIkaFtocaO">
+      <label class="label" for="subject" data-page-node-id="HGA5AyGt4y8jfrZYildRq0">② 喜欢的学科</label>
+      <input type="text" id="subject" list="subjectList" placeholder="例如：计算机 / 历史 / 音乐" autocomplete="off" data-page-node-id="AXVLeiFYAlA9QanExhJGhB" />
+      <datalist id="subjectList" data-page-node-id="8XDxzscAqGbuYiXyOBXNEm"></datalist>
+      <div class="quick" id="subjectQuick" data-page-node-id="aN9pb4RGL6DiYj4oLwkjj0"></div>
+      <div class="hint" data-page-node-id="XHPaIB5bub7b6cxOQrDybL">可以直接输入库里没有的学科，我也能接住。</div>
+    </div>
+
+    <div class="field" data-page-node-id="rUoWtecePwbz3F3ezID2kg">
+      <span class="label" data-page-node-id="YKEi4itrJBpZ5GLfEbsVDt">③ 偏好的问候语气</span>
+      <div class="chips" id="tones" data-page-node-id="hYVyiTqJAV2eNO1Qpj4M1S"></div>
+    </div>
+  </div>
+
+  <div class="card" data-page-node-id="CBwC3K0pMCNb6pwS0eGGnI">
+    <div class="actions" data-page-node-id="aRxBM35XFIdZTRGfslYZdJ">
+      <button class="btn primary" id="gen" data-page-node-id="qTAIWThRYi9eojq3uZtiFQ">🎁 生成问候语</button>
+      <button class="btn ghost" id="again" data-page-node-id="CvM5f1DLdRvsvu0FTUxhST">🔄 换一句</button>
+      <button class="btn ghost" id="rand" data-page-node-id="okm9670j5aKPiTAGvsVD5a">🎲 随机试试</button>
+      <button class="btn ghost" id="copy" data-page-node-id="mX6jKdARlWTAJXvwILg75g">📋 复制</button>
+      <button class="btn ghost" id="clear" data-page-node-id="V7ZWa2NEqYyOuZnJMdAV6Q">🧹 清空</button>
+    </div>
+  </div>
+
+  <div class="card" data-page-node-id="VxYGDZ8kazdli1xt74yTHo">
+    <div class="result empty" id="result" data-page-node-id="hDfoOIFw5ty7TTvDEFuIV7">填好上面三项，点「生成问候语」——
+你的专属问候会出现在这里。</div>
+    <div class="meta" id="meta" data-page-node-id="nJrIj7GWEJjbvAdDa9CRBa"></div>
+  </div>
+
+  <footer data-page-node-id="9psL3qXIfilP2eOzTZvtGc">网页版 &amp; Python 桌面版 · 同一套问候语生成逻辑</footer>
+</div>
+
+<script>
+/* ---------------- 数据层（与 greeting_app.py 保持一致） ---------------- */
+const SUBJECT_LIBRARY = {
+  "数学":   {icon:"📐", vibe:"化繁为简的笃定",           wish:"愿今天的难题都像一道有解的方程，思路一打开，答案自己跳出来", quote:"数学是上帝书写宇宙的语言。—— 伽利略"},
+  "语文":   {icon:"📖", vibe:"对一句话重量的敏感",       wish:"愿你今天读到的每个句子，都恰好落在心口最软的地方",           quote:"文章千古事，得失寸心知。—— 杜甫"},
+  "英语":   {icon:"🔤", vibe:"重新描述世界的冲动",       wish:"愿你今天说出的每个词，都搭成通向更远地方的桥",               quote:"The limits of my language are the limits of my world. —— Wittgenstein"},
+  "物理":   {icon:"🧲", vibe:"从杂乱里找守恒量的直觉",   wish:"愿今天的混乱里，你也能一眼认出那个不变的锚点",               quote:"上帝不掷骰子。—— 爱因斯坦"},
+  "化学":   {icon:"🧪", vibe:"静待一场反应的耐心",       wish:"愿你今天遇上一个恰到好处的催化剂，好事自己就发生",           quote:"没有魔法，只有尚未配平的方程式。"},
+  "生物":   {icon:"🧬", vibe:"观察生命细节的耐心",       wish:"愿你像细胞更新那样，每天都悄悄长出一版更好的自己",           quote:"物竞天择，适者生存。—— 达尔文"},
+  "历史":   {icon:"🏺", vibe:"把今天放进长时段的沉稳",   wish:"愿你今天的小烦恼，在十年后回望时只是一行脚注",               quote:"以史为鉴，可以知兴替。—— 李世民"},
+  "地理":   {icon:"🗺️", vibe:"胸中装着山川的开阔",       wish:"愿你的心像等高线一样舒展，想去的地方终会抵达",               quote:"大地是最好的教科书。—— 洪堡"},
+  "计算机": {icon:"💻", vibe:"让机器替人干活的执念",     wish:"愿你今天一次跑通，零 warning、零 bug、零返工",               quote:"Talk is cheap. Show me the code. —— Linus Torvalds"},
+  "音乐":   {icon:"🎵", vibe:"听见秩序与情绪共振的耳朵", wish:"愿你今天的节奏刚刚好，不赶拍，也不拖拍",                     quote:"音乐是比一切智慧更高的启示。—— 贝多芬"},
+  "美术":   {icon:"🎨", vibe:"重新安排光与色的冲动",     wish:"愿你今天在世界这块画布上，落下属于自己的那一笔",             quote:"生活中不是缺少美，而是缺少发现美的眼睛。—— 罗丹"},
+  "体育":   {icon:"🏃", vibe:"不服输也不怕累的韧劲",     wish:"愿你今天热身充分、状态在线，冲破自己的最好成绩",             quote:"重要的不是胜利，而是参与。—— 顾拜旦"},
+  "心理学": {icon:"🧠", vibe:"温柔理解一个人的能力",     wish:"愿你先照顾好自己，再把这份体谅分给身边的人",                 quote:"认识你自己。—— 德尔斐神庙箴言"},
+  "经济学": {icon:"📈", vibe:"在取舍之间算清账的清醒",   wish:"愿你今天的每一分投入，都换来超预期的回报",                   quote:"天下没有免费的午餐。—— 弗里德曼"},
+  "哲学":   {icon:"🕯️", vibe:"追着问题本身不放的执拗",   wish:"愿你今天想清楚一件小事，那份清明比答案更珍贵",               quote:"未经审视的人生不值得过。—— 苏格拉底"}
+};
+
+const SUBJECT_FALLBACK = {
+  icon:"✨", vibe:"在热爱里持续深耕的韧劲",
+  wish:"愿你在「{subject}」里，又发现一点新的乐趣与火花",
+  quote:"知之者不如好之者，好之者不如乐之者。——《论语》"
+};
+
+const TONE_LIBRARY = {
+  "热情活泼": {
+    icon:"🔥",
+    openers:["嘿，{name}来啦！","哟，{name}出现了！","{name}你好呀，今天气色不错！"],
+    bridges:["带着「{vibe}」出门，今天准能有点儿意思！{wish}。","就凭你这股「{vibe}」的劲儿，今天指定值回票价！{wish}。"],
+    endings:["冲鸭，今天也要闪闪发光 🚀","去吧，把今天过出声儿来！🎉","别藏着了，今天的你值得被看见 ✨"]
+  },
+  "温柔治愈": {
+    icon:"🌿",
+    openers:["{name}，见到你真好。","{name}，慢慢来，没关系的。","{name}，今天也辛苦了。"],
+    bridges:["愿你带着「{vibe}」，把今天过成一首轻缓的曲子。{wish}。","不必急着发光，你身上「{vibe}」那部分，已经很动人了。{wish}。"],
+    endings:["累了就歇会儿，世界不会因为你停一下就塌 🌙","记得喝水，记得对自己好一点 🍵","你已经做得很好了，真的 🤍"]
+  },
+  "幽默风趣": {
+    icon:"😄",
+    openers:["{name}！你终于上线了，我都等成望夫石了 🗿","叮！检测到{name}一枚，状态：可问候。","咳咳，{name}同志，组织找你半天了。"],
+    bridges:["鉴于你身上有「{vibe}」这种稀有属性，我宣布：{wish}。","经本程序不完全统计，具备「{vibe}」的人今天运气 +80%。{wish}。"],
+    endings:["以上问候由一只不太聪明的程序生成，但心意是真的 🤖","本条祝福已投保，如不灵验概不退货 😏","去忙吧，别让我在这儿干等着 🐧"]
+  },
+  "正式庄重": {
+    icon:"🎩",
+    openers:["{name}先生 / 女士，您好。","尊敬的{name}，展信佳。","{name}，谨以此信问候。"],
+    bridges:["您向来具备「{vibe}」，此乃成事之基。{wish}。","承蒙「{vibe}」，相信今日诸事可期。{wish}。"],
+    endings:["顺颂时祺，诸事顺遂。","此致敬礼，愿君今日从容。","临书仓促，不尽欲白，唯祝安好。"]
+  },
+  "元气鼓励": {
+    icon:"💪",
+    openers:["{name}，准备好了吗？","{name}，今天的你也很棒！","{name}，新的机会已经排好队了。"],
+    bridges:["拿出你那份「{vibe}」，今天这件事，你能拿下。{wish}。","别小看自己，你身上的「{vibe}」，就是你最大的底牌。{wish}。"],
+    endings:["往前一步，风景就不一样了 ⛰️","今天的努力，是明天的底气 🔥","干就完了，我在这儿给你盯着 💯"]
+  },
+  "文艺诗意": {
+    icon:"🌙",
+    openers:["{name}，你来了，像风推开窗。","{name}，今日天光正好。","{name}，人间又响起你的名字。"],
+    bridges:["你身上有「{vibe}」，像清晨落在纸上的第一笔。{wish}。","带着「{vibe}」赶路的人，连影子都好看。{wish}。"],
+    endings:["愿你所念皆星河，所行皆坦途 🌌","且将新火试新茶，诗酒趁年华 🍃","山高水长，我们慢慢走 🕊️"]
+  }
+};
+
+/* ---------------- 逻辑层 ---------------- */
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const fmt = (tpl, data) => tpl.replace(/\{(\w+)\}/g, (m, k) => (data[k] !== undefined ? data[k] : m));
+
+function timeGreeting(hour) {
+  if (hour >= 5 && hour < 8)  return ["早上好", "🌤️"];
+  if (hour >= 8 && hour < 11) return ["上午好", "☀️"];
+  if (hour >= 11 && hour < 13) return ["中午好", "🍚"];
+  if (hour >= 13 && hour < 18) return ["下午好", "🌤️"];
+  if (hour >= 18 && hour < 23) return ["晚上好", "🌙"];
+  return ["夜深了", "🌛"];
+}
+
+function getSubjectMeta(subject) {
+  subject = (subject || "").trim();
+  if (SUBJECT_LIBRARY[subject]) return Object.assign({}, SUBJECT_LIBRARY[subject], {name: subject});
+  return Object.assign({}, SUBJECT_FALLBACK, {name: subject || "你的热爱"});
+}
+
+function buildGreeting(name, subject, tone, now) {
+  now = now || new Date();
+  name = (name || "").trim() || "你";
+  const meta = getSubjectMeta(subject);
+  const toneMeta = TONE_LIBRARY[tone] || TONE_LIBRARY["温柔治愈"];
+  const [period, glyph] = timeGreeting(now.getHours());
+
+  const opener = fmt(pick(toneMeta.openers), {name});
+  const bridge = fmt(pick(toneMeta.bridges), {
+    vibe: meta.vibe,
+    wish: fmt(meta.wish, {subject: meta.name})
+  });
+  const ending = pick(toneMeta.endings);
+  const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} `
+              + `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}:${String(now.getSeconds()).padStart(2,"0")}`;
+
+  return [
+    `${glyph} ${period}！${opener}`,
+    "",
+    `    ${bridge}`,
+    "",
+    `    ${meta.icon} ${meta.quote}`,
+    "",
+    `    ${ending}`,
+    "",
+    `                              —— 生成于 ${stamp}`
+  ].join("\n");
+}
+
+/* ---------------- 界面层 ---------------- */
+const $ = id => document.getElementById(id);
+let currentTone = "热情活泼";
+let lastText = "";
+
+// 学科下拉 + 快捷标签
+const subjects = Object.keys(SUBJECT_LIBRARY);
+$("subjectList").innerHTML = subjects.map(s => `<option value="${s}">`).join("");
+$("subjectQuick").innerHTML = '<span>快捷选择：</span>' +
+  subjects.slice(0, 8).map(s => `<button class="mini" data-s="${s}">${SUBJECT_LIBRARY[s].icon} ${s}</button>`).join("");
+
+// 语气 chip
+$("tones").innerHTML = Object.entries(TONE_LIBRARY)
+  .map(([t, c]) => `<div class="chip${t === currentTone ? " active" : ""}" data-tone="${t}">${c.icon} ${t}</div>`)
+  .join("");
+
+$("tones").addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  currentTone = chip.dataset.tone;
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === chip));
+});
+$("subjectQuick").addEventListener("click", e => {
+  if (e.target.classList.contains("mini")) $("subject").value = e.target.dataset.s;
+});
+
+function render(text, isPlaceholder) {
+  const box = $("result");
+  box.textContent = text;
+  box.classList.toggle("empty", !!isPlaceholder);
+  box.classList.remove("flash");
+  void box.offsetWidth;
+  box.classList.add("flash");
+  lastText = isPlaceholder ? "" : text;
+}
+
+function generate() {
+  const text = buildGreeting($("name").value, $("subject").value, currentTone, new Date());
+  render(text, false);
+  $("meta").textContent = `已生成 · ${new Date().toLocaleTimeString("zh-CN")} · 点「换一句」可以换个说法`;
+}
+
+$("gen").addEventListener("click", generate);
+$("again").addEventListener("click", generate);
+$("rand").addEventListener("click", () => {
+  const names = ["小明", "阿哲", "林晚", "Alex", "一位同学"];
+  $("name").value = pick(names);
+  $("subject").value = pick(subjects);
+  currentTone = pick(Object.keys(TONE_LIBRARY));
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tone === currentTone));
+  generate();
+});
+$("copy").addEventListener("click", async () => {
+  if (!lastText) { $("meta").textContent = "先生成一条问候语再复制吧。"; return; }
+  try {
+    await navigator.clipboard.writeText(lastText);
+    $("meta").textContent = "已复制到剪贴板 ✅";
+  } catch (err) {
+    const ta = document.createElement("textarea");
+    ta.value = lastText; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+    $("meta").textContent = "已复制到剪贴板 ✅";
+  }
+});
+$("clear").addEventListener("click", () => {
+  $("name").value = ""; $("subject").value = "";
+  currentTone = "热情活泼";
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tone === currentTone));
+  render("已清空，重新填一次吧。", true);
+  $("meta").textContent = "";
+  $("name").focus();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && document.activeElement.tagName === "INPUT") generate();
+});
+</script>
+</body>
+</html>

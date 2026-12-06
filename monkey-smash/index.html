@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="8wvcgDBzkArupazKhecYrP">
+<head data-page-node-id="bAz4C5LBQUupu0yQYGqPs1">
+<meta charset="UTF-8" data-page-node-id="IldU1Z3cTACwgJxxEmm1kG">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" data-page-node-id="S47H6eZKRzYqZfrNPvih3q">
+<title>打猴子 · Monkey Smash</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2c3e66, #141a2e);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 16px;
+  }
+  .wrap { width: min(720px, 96vw); }
+  .hud {
+    display: flex; gap: 8px; align-items: center; margin-bottom: 10px;
+    background: rgba(255, 255, 255, .08); border-radius: 14px; padding: 10px 14px;
+    backdrop-filter: blur(4px);
+  }
+  .hud .item { display: flex; flex-direction: column; line-height: 1.1; }
+  .hud .item b { font-size: 20px; }
+  .hud .item span { font-size: 11px; opacity: .7; }
+  .hud .grow { flex: 1; }
+  .hud button {
+    border: 0; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 700;
+    cursor: pointer; color: #fff; background: #e0533f;
+  }
+  .hud button:active { transform: translateY(1px); }
+  canvas {
+    width: 100%; height: auto; display: block; border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .45); touch-action: none; cursor: none;
+  }
+  .hint { text-align: center; opacity: .7; font-size: 13px; margin-top: 8px; }
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 10, 20, .72); backdrop-filter: blur(6px); z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    width: min(360px, 90vw); background: #1f2740; border-radius: 18px; padding: 26px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .5); text-align: center;
+  }
+  .panel h2 { margin: 0 0 6px; font-size: 24px; }
+  .panel .row {
+    display: flex; justify-content: space-between; padding: 7px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08); font-size: 15px;
+  }
+  .panel .row span:last-child { font-weight: 700; color: #ffd76b; }
+  .panel .btns { margin-top: 18px; display: flex; gap: 10px; }
+  .panel button {
+    flex: 1; border: 0; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700;
+    cursor: pointer; color: #fff;
+  }
+  .panel .again { background: #3a86ff; }
+  .panel .close { background: #54607a; }
+</style>
+</head>
+<body data-page-node-id="ztuf43izSFcmNigJWyUhtE">
+  <div class="wrap" data-page-node-id="m4yllQczlcx0BW0h5rhCaS">
+    <div class="hud" data-page-node-id="btmijmiWkjQOX53A0GulLl">
+      <div class="item" data-page-node-id="pjxDzrh9LW7if8P9IIOaqQ"><b id="score" data-page-node-id="583jvPAQo2D46SKWoem13J">0</b><span data-page-node-id="FzDz0LsyRCiAxzbe4nFHmg">得分</span></div>
+      <div class="item" data-page-node-id="uWByNvSxtmqUhLR3zt4Bm6"><b id="combo" data-page-node-id="LpcZbxEsslMuBMtr2aWCnG">0</b><span data-page-node-id="PXNjqg3tvhrBEc1saEV3Vi">连击</span></div>
+      <div class="item" data-page-node-id="3TThDiEY5K2RDafF1qZ90D"><b id="best" data-page-node-id="F6UA127Jk4PpEbxGvszgXY">0</b><span data-page-node-id="sYgaJVko1ZBwAHmKPxPOLB">最高连击</span></div>
+      <div class="item" data-page-node-id="F7WoQ7KOazSsTFGmFwv3eM"><b id="rate" data-page-node-id="6Ymu1uEO6XL9hGccPXK0AA">--</b><span data-page-node-id="DCGZhH0ToGjxjLQeXznAZp">命中率%</span></div>
+      <div class="grow" data-page-node-id="9HZPxjg9BCKLj6Nm4u3mdX"></div>
+      <button id="quit" data-page-node-id="45qlQWfB8rpbGWyOCJUKdD">退出结算</button>
+    </div>
+    <canvas id="game" width="720" height="690" data-page-node-id="sEyPw1Z8mRuqYBcjHv0sQb"></canvas>
+    <div class="hint" data-page-node-id="5oTBO13pSrROR41gC9vlP4">移动鼠标 / 手指挥动汤勺，点击冒出的猴子得分！</div>
+  </div>
+
+  <div id="overlay" class="overlay hidden" data-page-node-id="M7FNjLlnk9EbAdsys5D4j9">
+    <div class="panel" data-page-node-id="zimQuErvakZ2gDAbRb0fYE">
+      <h2 data-page-node-id="GrQoLsypW9EQudrfRdPAmT">🐵 游戏结算</h2>
+      <div class="row" data-page-node-id="EKR6OhcsGhnbZnVjD2QJTO"><span data-page-node-id="a3xsVGHUXHKs4YCyGmmoEl">得分</span><span id="r-score" data-page-node-id="jARVgLszaUD8yyhGhpgUKV">0</span></div>
+      <div class="row" data-page-node-id="oTZQA7DT3Bbr0k2N6naUhc"><span data-page-node-id="H4BZSlMyq8ICgyk4pfZCDp">挥勺次数</span><span id="r-swings" data-page-node-id="aV34P31YCwCUqUE0wGWcdH">0</span></div>
+      <div class="row" data-page-node-id="dyFm1Tt6E8UUgf8ar7ATr2"><span data-page-node-id="LPcvPpHvUt6dLmtnLbHGRd">命中次数</span><span id="r-hits" data-page-node-id="jFZgEDxfsvJS12HvtmXCv3">0</span></div>
+      <div class="row" data-page-node-id="c2ZYuj20AEEwDM9f2EPoXN"><span data-page-node-id="WMlehea1On87mL1R3UAet8">命中率</span><span id="r-rate" data-page-node-id="35wxo0jcJA70wVgJtHgR7e">0%</span></div>
+      <div class="row" data-page-node-id="hB6IM9rgjJbipvQzxucY3H"><span data-page-node-id="x744CkIRw2HWvQRUYDbioz">最高连击</span><span id="r-best" data-page-node-id="pHSHn6AODBwBcq116FNmos">0</span></div>
+      <div class="row" data-page-node-id="LwZH56IiXXzOMhwsXllhgX"><span data-page-node-id="IS65nvXBkpTe3WVh6yL5oF">游玩时长</span><span id="r-time" data-page-node-id="GdMFXIgQWef1f2wm5OacFU">0s</span></div>
+      <div class="btns" data-page-node-id="vMD27lSU0Ln4pIH8fkAdZe">
+        <button class="again" id="again" data-page-node-id="rvxMc5rN8DpJ6nsDcGh84A">再来一局</button>
+        <button class="close" id="close" data-page-node-id="FSrnx7EcCxkpyDftF9ly5Z">关闭</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const COLS = 3, ROWS = 3;
+  const RISE = 70, MR = 42, HRX = 64, HRY = 24;
+
+  const COL = {
+    grass: '#7cc36b', dirt: '#8a5a32', dirtD: '#6e4423',
+    monkey: '#9c6b3f', monkeyD: '#7a5230', earIn: '#e7a9a0',
+    face: '#caa06b', eyeW: '#fff', eyeB: '#2b2b2b',
+    mouth: '#5a2d20', hurt: '#d23b2e'
+  };
+
+  let holes = [], particles = [];
+  let mouse = { x: W / 2, y: H / 2 }, swing = 0;
+  let score = 0, combo = 0, best = 0, swings = 0, hits = 0;
+  let t = 0, spawnAcc = 0, running = false, last = 0, start = 0;
+
+  function init() {
+    holes = [];
+    const mx = W / (COLS + 1), my = H / (ROWS + 1);
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        holes.push({ x: mx * (c + 1), y: my * (r + 1), rise: 0, state: 'hidden', upUntil: 0, hitUntil: 0 });
+  }
+
+  function reset() {
+    score = 0; combo = 0; best = 0; swings = 0; hits = 0;
+    t = 0; spawnAcc = 0; particles = []; swing = 0;
+    for (const h of holes) { h.state = 'hidden'; h.rise = 0; }
+    updateHUD();
+    start = performance.now(); last = start; running = true;
+  }
+
+  // 音效（WebAudio，无设备时静默）
+  let actx;
+  function sfx(type) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.connect(g); g.connect(actx.destination);
+      const now = actx.currentTime;
+      if (type === 'hit') {
+        o.type = 'square';
+        o.frequency.setValueAtTime(660, now);
+        o.frequency.exponentialRampToValueAtTime(170, now + 0.12);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        o.start(now); o.stop(now + 0.17);
+      } else {
+        o.type = 'sine';
+        o.frequency.setValueAtTime(190, now);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        o.start(now); o.stop(now + 0.11);
+      }
+    } catch (e) { }
+  }
+
+  function loop(ts) {
+    if (!running) return;
+    let dt = (ts - last) / 1000; last = ts; if (dt > 0.05) dt = 0.05;
+    t += dt;
+    if (swing > 0) swing = Math.max(0, swing - dt * 4);
+
+    const level = Math.floor(score / 100);
+    const spawnInterval = Math.max(0.45, 1.4 - level * 0.08);
+    const upCount = holes.filter(h => h.state === 'rising' || h.state === 'up').length;
+    const maxUp = Math.min(COLS * ROWS, 3 + Math.floor(level / 2));
+    spawnAcc += dt;
+    if (spawnAcc >= spawnInterval && upCount < maxUp) {
+      const cand = holes.filter(h => h.state === 'hidden');
+      if (cand.length) {
+        const h = cand[Math.floor(Math.random() * cand.length)];
+        h.state = 'rising'; spawnAcc = 0;
+      }
+    }
+    for (const h of holes) updateHole(h, dt);
+    for (const p of particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= dt * 2; }
+    particles = particles.filter(p => p.life > 0);
+
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function updateHole(h, dt) {
+    if (h.state === 'rising') {
+      h.rise += dt * 3.2;
+      if (h.rise >= 1) { h.rise = 1; h.state = 'up'; h.upUntil = t + 0.9 + Math.random() * 0.7; }
+    } else if (h.state === 'up') {
+      if (t >= h.upUntil) h.state = 'falling';
+    } else if (h.state === 'falling') {
+      h.rise -= dt * 3.2;
+      if (h.rise <= 0) { h.rise = 0; h.state = 'hidden'; }
+    } else if (h.state === 'hit') {
+      h.rise -= dt * 6;
+      if (h.rise <= 0) h.rise = 0;
+      if (t >= h.hitUntil) h.state = 'hidden';
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#bde8ff'); g.addColorStop(0.45, '#e9fbe6');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = COL.grass; ctx.fillRect(0, H * 0.42, W, H);
+    for (const h of holes) drawHole(h);
+    for (const p of particles) {
+      ctx.fillStyle = p.life > 0.5 ? '#ffd400' : '#ff8a3c';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill();
+    }
+    drawSpoon();
+  }
+
+  function drawHole(h) {
+    const x = h.x, y = h.y;
+    ctx.fillStyle = COL.dirtD;
+    ctx.beginPath(); ctx.ellipse(x, y, HRX + 8, HRY + 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a2417'; ctx.lineWidth = 3; ctx.strokeStyle = COL.dirt;
+    ctx.beginPath(); ctx.ellipse(x, y, HRX, HRY, 0, 0, 7); ctx.fill(); ctx.stroke();
+    if (h.rise > 0) drawMonkey(h);
+    ctx.fillStyle = COL.dirt;
+    ctx.beginPath(); ctx.ellipse(x, y + 4, HRX + 6, HRY + 10, 0, 0, 7); ctx.fill();
+  }
+
+  function drawMonkey(h) {
+    const x = h.x, cy = h.y - h.rise * RISE - MR * 0.2, r = MR;
+    const hurt = (h.state === 'hit');
+    for (const s of [-1, 1]) {
+      const ex = x + s * r * 0.95;
+      ctx.fillStyle = COL.monkey; ctx.strokeStyle = COL.monkeyD; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(ex, cy, r * 0.32, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = COL.earIn; ctx.beginPath(); ctx.arc(ex, cy, r * 0.16, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = COL.monkey; ctx.strokeStyle = COL.monkeyD; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.face;
+    ctx.beginPath(); ctx.ellipse(x, cy + r * 0.2, r * 0.62, r * 0.5, 0, 0, 7); ctx.fill();
+    const ey = cy - r * 0.18, exo = r * 0.34;
+    if (!hurt) {
+      for (const s of [-1, 1]) {
+        const ex = x + s * exo;
+        ctx.fillStyle = COL.eyeW; ctx.strokeStyle = COL.eyeB; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(ex, ey, r * 0.16, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COL.eyeB; ctx.beginPath(); ctx.arc(ex, ey, r * 0.07, 0, 7); ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = COL.eyeB; ctx.lineWidth = 3;
+      for (const s of [-1, 1]) {
+        const ex = x + s * exo;
+        ctx.beginPath();
+        ctx.moveTo(ex - r * 0.16, ey - r * 0.16); ctx.lineTo(ex + r * 0.16, ey + r * 0.16);
+        ctx.moveTo(ex - r * 0.16, ey + r * 0.16); ctx.lineTo(ex + r * 0.16, ey - r * 0.16);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = COL.monkeyD;
+    ctx.beginPath(); ctx.ellipse(x, cy + r * 0.13, r * 0.1, r * 0.08, 0, 0, 7); ctx.fill();
+    if (!hurt) {
+      ctx.strokeStyle = COL.mouth; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, cy + r * 0.2, r * 0.3, 0.18, Math.PI - 0.18); ctx.stroke();
+    } else {
+      ctx.fillStyle = COL.hurt; ctx.strokeStyle = COL.mouth; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(x, cy + r * 0.32, r * 0.22, r * 0.2, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd400';
+      ctx.fillText('💥', x, cy - r * 1.2);
+    }
+  }
+
+  function drawSpoon() {
+    const mx = mouse.x, my = mouse.y, ang = -0.6, len = 70;
+    const sx = mx + Math.cos(ang) * len, sy = my + Math.sin(ang) * len;
+    ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(sx, sy); ctx.stroke();
+    const hr = 16 + swing * 8;
+    ctx.fillStyle = '#c7ccd1'; ctx.strokeStyle = '#8a9098'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(mx, my, hr, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9aa3ad'; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill();
+  }
+
+  function pop(x, y) {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * 6.28, sp = 1.5 + Math.random() * 3;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, life: 1 });
+    }
+  }
+
+  function pointer(e) {
+    const rect = cv.getBoundingClientRect();
+    const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+    mouse.x = cx * (W / rect.width);
+    mouse.y = cy * (H / rect.height);
+  }
+
+  function strike(e) {
+    if (!running) return;
+    e.preventDefault();
+    pointer(e);
+    swing = 1; swings++;
+    const mx = mouse.x, my = mouse.y;
+    let hit = false;
+    for (const h of holes) {
+      if ((h.state === 'rising' || h.state === 'up') && h.rise > 0.25) {
+        const cx = h.x, cy = h.y - h.rise * RISE - MR * 0.2, r = MR * 1.05;
+        if ((mx - cx) ** 2 + (my - cy) ** 2 <= r * r) {
+          h.state = 'hit'; h.hitUntil = t + 0.5;
+          score += 10; combo++; best = Math.max(best, combo); hits++;
+          pop(cx, cy); sfx('hit'); hit = true; break;
+        }
+      }
+    }
+    if (!hit) { combo = 0; sfx('miss'); }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    document.getElementById('score').textContent = score;
+    document.getElementById('combo').textContent = combo;
+    document.getElementById('best').textContent = best;
+    document.getElementById('rate').textContent = swings ? (hits / swings * 100).toFixed(0) : '--';
+  }
+
+  function settle() {
+    if (!running) return;
+    running = false;
+    const dur = Math.round((performance.now() - start) / 1000);
+    const rate = swings ? (hits / swings * 100).toFixed(1) : '0.0';
+    document.getElementById('r-score').textContent = score;
+    document.getElementById('r-swings').textContent = swings;
+    document.getElementById('r-hits').textContent = hits;
+    document.getElementById('r-rate').textContent = rate + '%';
+    document.getElementById('r-best').textContent = best;
+    document.getElementById('r-time').textContent = dur + 's';
+    document.getElementById('overlay').classList.remove('hidden');
+  }
+
+  cv.addEventListener('mousemove', pointer);
+  cv.addEventListener('mousedown', strike);
+  cv.addEventListener('touchstart', strike, { passive: false });
+  cv.addEventListener('touchmove', function (e) { e.preventDefault(); pointer(e); }, { passive: false });
+  document.getElementById('quit').addEventListener('click', settle);
+  document.getElementById('again').addEventListener('click', function () {
+    document.getElementById('overlay').classList.add('hidden');
+    reset(); requestAnimationFrame(loop);
+  });
+  document.getElementById('close').addEventListener('click', function () {
+    document.getElementById('overlay').classList.add('hidden');
+  });
+
+  init(); reset(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

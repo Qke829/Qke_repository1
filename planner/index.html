@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>待办顺序规划器</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --panel:#ffffff; --panel2:#edf0f7; --line:#e2e5ee;
+    --text:#21252e; --sub:#6e7480; --accent:#2d6cdf; --accent-d:#2156b8;
+    --green:#2ea060; --red:#d04040; --amber:#c88c1e; --purple:#8056c8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",
+    "Hiragino Sans GB","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;line-height:1.5;padding:0 0 60px;}
+  .wrap{max-width:860px;margin:0 auto;padding:18px 16px;}
+  h1{font-size:26px;margin:6px 0 2px;color:var(--accent);}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:14px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(20,30,60,.04);}
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .mode{padding:12px;border:2px solid var(--line);border-radius:12px;cursor:pointer;
+    background:var(--panel);transition:.15s;}
+  .mode.sel{border-color:var(--accent);background:#eef4ff;}
+  .mode .mn{font-weight:600;font-size:15px;}
+  .mode .mw{font-size:11px;color:var(--sub);margin-top:4px;line-height:1.4;}
+  label{font-size:13px;color:var(--sub);display:block;margin:10px 0 4px;}
+  input[type=number],input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);
+    border-radius:8px;font-size:15px;background:#fff;color:var(--text);}
+  input:focus{outline:none;border-color:var(--accent);}
+  .avail{display:flex;align-items:center;gap:10px;}
+  .avail input{width:120px;}
+  .task{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2);}
+  .trow{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .slabel{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:2px;}
+  input[type=range]{width:100%;accent-color:var(--accent);}
+  .tname{grid-column:1 / -1;}
+  .tdel{margin-top:8px;text-align:right;}
+  .btn{display:inline-block;border:none;border-radius:10px;padding:11px 16px;font-size:15px;
+    font-weight:600;cursor:pointer;color:#fff;background:var(--accent);}
+  .btn:hover{background:var(--accent-d);}
+  .btn.g{background:var(--green);}
+  .btn.g:hover{background:#248a52;}
+  .btn.o{background:#fff;color:var(--accent);border:2px solid var(--accent);}
+  .btn.danger{background:#fff;color:var(--red);border:2px solid #f0caca;}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+  .hide{display:none;}
+  .tip{background:var(--panel2);border-left:4px solid var(--accent);border-radius:10px;
+    padding:12px 14px;margin-bottom:12px;font-size:14px;}
+  .pcard{border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:10px;background:#fff;}
+  .pchead{display:flex;align-items:center;gap:10px;}
+  .num{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto;}
+  .pname{font-weight:600;font-size:16px;}
+  .badge{font-size:12px;padding:3px 9px;border-radius:99px;font-weight:600;color:#fff;}
+  .meta{color:var(--sub);font-size:12.5px;margin:8px 0 4px;}
+  .sug{font-size:13px;color:var(--amber);margin-top:3px;}
+  .rating{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .rating input[type=range]{width:200px;}
+  .big{font-size:24px;font-weight:700;color:var(--accent);min-width:28px;text-align:center;}
+  .prof b{color:var(--accent);}
+  .foot{text-align:center;color:var(--sub);font-size:12px;margin-top:20px;}
+  .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--text);
+    color:#fff;padding:9px 18px;border-radius:22px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:50;}
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>待办顺序规划器</h1>
+  <div class="sub">填表 → 选能量模式 → 生成「先做哪件 / 多认真 / 休多久 / 要不要放弃」的执行计划</div>
+
+  <!-- 模式 -->
+  <div class="card">
+    <div class="modes" id="modes"></div>
+    <label>今日可用时间（小时，可空）</label>
+    <div class="avail">
+      <input type="number" id="avail" min="0" step="0.5" placeholder="如 8" />
+      <span style="color:var(--sub);font-size:13px;">留空表示不限制，仅按价值排序</span>
+    </div>
+  </div>
+
+  <!-- 任务列表 -->
+  <div class="card">
+    <div id="tasks"></div>
+    <div class="btnrow">
+      <button class="btn g" onclick="addTask()">＋ 添加任务</button>
+      <button class="btn" onclick="generate()">生成计划 ▶</button>
+    </div>
+  </div>
+
+  <!-- 结果 -->
+  <div id="result" class="hide">
+    <div class="tip" id="tip"></div>
+    <div id="planList"></div>
+
+    <div class="card">
+      <label>为本次计划打分（1-10）</label>
+      <div class="rating">
+        <input type="range" id="rating" min="1" max="10" value="5" oninput="document.getElementById('rval').textContent=this.value" />
+        <span class="big" id="rval">5</span>
+        <button class="btn g" onclick="submitRating()">提交评分并保存</button>
+      </div>
+      <div class="sub" id="rateMsg" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card" id="profCard">
+      <b style="color:var(--accent);">我的使用偏好</b>
+      <div class="prof" id="prof" style="margin-top:8px;font-size:14px;line-height:1.9;"></div>
+    </div>
+  </div>
+
+  <div class="foot">桌面端（Pygame）同源代码见 todo_planner.py ｜ 网页版数据与桌面端不互通</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== 算法内核（与 planner_core.py 一致） ===================== */
+const MODES = {
+  low:  {name:"低能量（疲惫/状态差）", wI:0.30,wC:0.45,wT:0.25, energy:0.20, base_rest:6, abandon:[0.30,0.60], partial:[0.45,0.50]},
+  med:  {name:"中能量（平常状态）",   wI:0.45,wC:0.30,wT:0.25, energy:0.50, base_rest:3, abandon:[0.20,0.70], partial:[0.35,0.60]},
+  high: {name:"高能量（精力充沛/状态好）", wI:0.60,wC:0.15,wT:0.25, energy:0.80, base_rest:1, abandon:[0.15,0.80], partial:[0.25,0.70]},
+};
+const T_REF = 8.0;
+const AI_KW = ["PPT","报告","论文","文档","文章","翻译","总结","整理","计划书","方案","笔记","汇报","邮件","数据","写","做图","排版"];
+
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function computePriority(t,m){const i=clamp(t.importance/10,0,1),c=clamp(t.consumption/10,0,1),tn=clamp(t.time/T_REF,0,1);return m.wI*i+m.wC*(1-c)+m.wT*(1-tn);}
+function computeEffort(t,m){const i=clamp(t.importance/10,0,1),c=clamp(t.consumption/10,0,1);return clamp(0.55*i+0.30*(1-c)+0.15*m.energy,0,1);}
+function effortLabel(e){if(e>=0.75)return"全力以赴";if(e>=0.55)return"认真对待";if(e>=0.35)return"普通完成";return"快速过一遍";}
+function computeRest(t,m){const c=clamp(t.consumption/10,0,1);let mn=m.base_rest+c*8+Math.min(t.time,T_REF)*1.5;return Math.round(clamp(mn,1,45));}
+function formatRest(min){if(min>=60){const h=Math.floor(min/60),mm=min%60;return mm?`${h}小时${mm}分`:`${h}小时`;}return `${min}分钟`;}
+function suggestForTask(t){
+  const sugs=[];const name=t.name||"";const I=t.importance,C=t.consumption,T=t.time;
+  const hit=AI_KW.some(k=>name.includes(k));
+  if(hit&&T>=2) sugs.push("耗时偏长且偏「内容生产」，建议先用 AI 出初稿/提纲/翻译/润色，你只做把关与定制，可省下大量时间。");
+  if(C>=8&&T>=3) sugs.push("身心消耗大且耗时长，建议拆成多段，每 90 分钟强制休息，避免透支。");
+  if(C>=8&&T<1) sugs.push("虽短但很烧脑，放在你精力最好的时段（如上午）一口气处理掉。");
+  if(I>=8&&C>=7) sugs.push("高价值高消耗，优先保证质量；能借助工具或委派就别硬扛。");
+  if(T>=5) sugs.push("超长任务，建议拆成 2~3 天的子任务，降低拖延心理门槛。");
+  if(I<=3&&C>=6) sugs.push("价值不高却很累，认真考虑直接放弃或交给别人。");
+  return sugs;
+}
+function modeTip(mk){
+  return {
+    low:"你当前能量偏低：先挑简单、短平快的任务拿下，建立 momentum；难而累的能推就推、能部分做就部分做。",
+    med:"能量中等：按价值排序稳步推进，别忘在消耗大的任务之间留足休息。",
+    high:"能量充沛：正好把高价值、硬骨头放在前面集中啃，效率和质量都能拉满。",
+  }[mk];
+}
+function generatePlan(tasks,mk,avail){
+  const m=MODES[mk];const [ai,ac]=m.abandon,[pi,pc]=m.partial;
+  let rows=tasks.map((t,idx)=>{
+    const i=clamp(t.importance/10,0,1),c=clamp(t.consumption/10,0,1),tn=clamp(t.time/T_REF,0,1);
+    return {name:t.name||("任务"+(idx+1)),importance:t.importance,time:t.time,consumption:t.consumption,
+      priority:computePriority(t,m),effort:computeEffort(t,m),rest_min:computeRest(t,m)};
+  });
+  rows.sort((a,b)=>b.priority-a.priority);
+  const out=[];let used=0;
+  for(const it of rows){
+    const i=it.importance/10,c=it.consumption/10,th=it.time,rest_h=it.rest_min/60;
+    let status=null,time_used=0,rest_used=0;
+    if(i<=ai&&c>=ac){status="建议放弃";}
+    else if((i<=pi&&c>=pc)||c>=0.85){status="部分完成";time_used=th*0.5;rest_used=rest_h*0.5;}
+    else{
+      const need=th+rest_h;
+      if(avail!=null&&used>0&&(used+need)>avail){status="暂缓（超今日预算）";}
+      else{status=effortLabel(it.effort);time_used=th;rest_used=rest_h;}
+    }
+    if(status==null){status="普通完成";time_used=th;rest_used=rest_h;}
+    used+=time_used+rest_used;
+    let eff_show = status==="建议放弃"?"放弃":status==="部分完成"?"抓重点":status==="暂缓（超今日预算）"?"改天":effortLabel(it.effort);
+    out.push({order:out.length+1,name:it.name,importance:it.importance,time:it.time,consumption:it.consumption,
+      priority:Math.round(it.priority*1000)/1000,effort:Math.round(it.effort*1000)/1000,effort_label:eff_show,
+      rest_min:it.rest_min,status,suggestions:suggestForTask(it)});
+  }
+  const n_abandon=out.filter(x=>x.status==="建议放弃").length;
+  const n_partial=out.filter(x=>x.status==="部分完成").length;
+  const n_defer=out.filter(x=>x.status==="暂缓（超今日预算）").length;
+  const inc=out.filter(x=>x.status!=="建议放弃"&&x.status!=="暂缓（超今日预算）");
+  const tw=inc.reduce((s,x)=>s+x.time*(x.status==="部分完成"?0.5:1),0);
+  const tr=inc.reduce((s,x)=>s+x.rest_min/60,0);
+  return {mode_key:mk,mode_name:m.name,weights:{wI:m.wI,wC:m.wC,wT:m.wT},available_time:avail,items:out,
+    summary:{n_total:out.length,n_included:inc.length,n_abandon,n_partial,n_defer,
+      total_work_h:Math.round(tw*10)/10,total_rest_h:Math.round(tr*10)/10,estimated_total_h:Math.round((tw+tr)*10)/10},
+    suggestions:[modeTip(mk)]};
+}
+
+/* ===================== 偏好记录（localStorage） ===================== */
+const PREF_KEY="todo_planner_prefs_v1";
+function loadSessions(){try{return JSON.parse(localStorage.getItem(PREF_KEY))||[];}catch(e){return [];}}
+function saveSession(mk,tasks,avail,rating){
+  const recs=loadSessions();const n=tasks.length;
+  const avg_i=n?Math.round(tasks.reduce((s,t)=>s+t.importance,0)/n*100)/100:0;
+  const avg_c=n?Math.round(tasks.reduce((s,t)=>s+t.consumption,0)/n*100)/100:0;
+  recs.push({ts:new Date().toLocaleString("zh-CN"),mode:mk,mode_name:MODES[mk].name,n_tasks:n,avg_I:avg_i,avg_C:avg_c,available_time:avail,rating:rating});
+  localStorage.setItem(PREF_KEY,JSON.stringify(recs));
+}
+function getProfile(){
+  const recs=loadSessions();if(!recs.length)return null;
+  const ratings=recs.map(r=>r.rating);
+  const byMode={};recs.forEach(r=>{(byMode[r.mode]=byMode[r.mode]||[]).push(r.rating);});
+  const avgByMode={};for(const k in byMode)avgByMode[k]=Math.round(byMode[k].reduce((a,b)=>a+b,0)/byMode[k].length*100)/100;
+  const bestMode=Object.keys(avgByMode).reduce((a,b)=>avgByMode[a]>=avgByMode[b]?a:b);
+  const avg_c=Math.round(recs.reduce((s,r)=>s+r.avg_C,0)/recs.length*100)/100;
+  const avg_i=Math.round(recs.reduce((s,r)=>s+r.avg_I,0)/recs.length*100)/100;
+  return {sessions:recs.length,avg_rating:Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length*100)/100,
+    avg_by_mode:avgByMode,best_mode:bestMode,best_mode_name:MODES[bestMode].name,avg_consumption:avg_c,avg_importance:avg_i};
+}
+
+/* ===================== UI ===================== */
+let curMode="med";
+let tasks=[{name:"",importance:5,time:1.0,consumption:5}];
+let plan=null;
+
+function renderModes(){
+  const el=document.getElementById("modes");el.innerHTML="";
+  for(const k of ["low","med","high"]){
+    const m=MODES[k];
+    const d=document.createElement("div");
+    d.className="mode"+(k===curMode?" sel":"");
+    d.innerHTML=`<div class="mn">${m.name}</div><div class="mw">权重 重要${m.wI.toFixed(2)} / 消耗${m.wC.toFixed(2)} / 时间${m.wT.toFixed(2)}</div>`;
+    d.onclick=()=>{curMode=k;renderModes();};
+    el.appendChild(d);
+  }
+}
+function renderTasks(){
+  const el=document.getElementById("tasks");el.innerHTML="";
+  tasks.forEach((t,idx)=>{
+    const d=document.createElement("div");d.className="task";
+    d.innerHTML=`
+      <div class="trow">
+        <div class="tname"><label>待办名称</label><input type="text" placeholder="如：写年终PPT" value="${t.name}" oninput="tasks[${idx}].name=this.value"></div>
+        <div><div class="slabel"><span>重要程度</span><span id="iv${idx}">${t.importance}</span></div>
+          <input type="range" min="1" max="10" value="${t.importance}" oninput="tasks[${idx}].importance=+this.value;document.getElementById('iv${idx}').textContent=this.value"></div>
+        <div><label>时间（小时）</label><input type="number" min="0.1" step="0.5" value="${t.time}" oninput="tasks[${idx}].time=parseFloat(this.value)||0"></div>
+        <div><div class="slabel"><span>身心消耗</span><span id="cv${idx}">${t.consumption}</span></div>
+          <input type="range" min="1" max="10" value="${t.consumption}" oninput="tasks[${idx}].consumption=+this.value;document.getElementById('cv${idx}').textContent=this.value"></div>
+      </div>
+      <div class="tdel">${tasks.length>1?`<button class="btn danger" onclick="delTask(${idx})">删除</button>`:""}</div>`;
+    el.appendChild(d);
+  });
+}
+function addTask(){tasks.push({name:"",importance:5,time:1.0,consumption:5});renderTasks();}
+function delTask(i){if(tasks.length>1){tasks.splice(i,1);renderTasks();}}
+
+function statusColor(st){
+  if(st==="建议放弃")return "var(--red)";
+  if(st==="部分完成")return "var(--amber)";
+  if(st==="暂缓（超今日预算）")return "var(--purple)";
+  if(st==="全力以赴"||st==="认真对待")return "var(--green)";
+  return "var(--accent)";
+}
+function generate(){
+  const cleaned=tasks.map((t,i)=>({name:(t.name||"").trim()||("任务"+(i+1)),importance:+t.importance,
+    time:Math.max(0.1,parseFloat(t.time)||1),consumption:+t.consumption}));
+  const s=document.getElementById("avail").value.trim();
+  const avail=s?parseFloat(s):null;
+  plan=generatePlan(cleaned,curMode,avail);
+  document.getElementById("tip").textContent="💡 "+plan.suggestions[0];
+  const sm=plan.summary;
+  const list=document.getElementById("planList");list.innerHTML="";
+  plan.items.forEach(it=>{
+    const c=statusColor(it.status);
+    const sugs=it.suggestions.length?it.suggestions.map(s=>`<div class="sug">· ${s}</div>`).join("")
+      :`<div class="sug" style="color:var(--sub)">· 暂无特别建议，按状态推进即可</div>`;
+    const d=document.createElement("div");d.className="pcard";
+    d.innerHTML=`
+      <div class="pchead">
+        <div class="num">${it.order}</div>
+        <div class="pname">${it.name}</div>
+        <div class="badge" style="background:${c}">${it.status}</div>
+      </div>
+      <div class="meta">认真程度 <b style="color:${c}">${it.effort_label}</b> ｜ 重要 ${it.importance} ｜ 消耗 ${it.consumption} ｜ 约 ${it.time}h ｜ 休息 ${formatRest(it.rest_min)} ｜ 优先级 ${it.priority}</div>
+      ${sugs}`;
+    list.appendChild(d);
+  });
+  document.getElementById("result").classList.remove("hide");
+  document.getElementById("result").scrollIntoView({behavior:"smooth"});
+  document.getElementById("rateMsg").textContent="";
+  showToast("已生成计划，请查看并打分");
+}
+function submitRating(){
+  const r=+document.getElementById("rating").value;
+  const cleaned=tasks.map((t,i)=>({name:(t.name||"").trim()||("任务"+(i+1)),importance:+t.importance,
+    time:Math.max(0.1,parseFloat(t.time)||1),consumption:+t.consumption}));
+  const s=document.getElementById("avail").value.trim();
+  const avail=s?parseFloat(s):null;
+  saveSession(curMode,cleaned,avail,r);
+  document.getElementById("rateMsg").textContent=`已保存评分 ${r} 分，个人偏好已更新 ✓`;
+  renderProfile();
+  showToast("已保存 ✓");
+}
+function renderProfile(){
+  const p=getProfile();const el=document.getElementById("prof");
+  if(!p){el.innerHTML='还没有记录。先生成计划并打个分，这里就会积累你的画像。';return;}
+  const modeStr=Object.keys(p.avg_by_mode).map(k=>`${MODES[k].name.split('（')[0]}:${p.avg_by_mode[k]}`).join("　");
+  let tips=[];
+  if(p.best_mode_name.startsWith("低"))tips.push("你给「低能量」模式打分最高，可能常在疲惫时规划——记得顺势多安排休息与放弃。");
+  else if(p.best_mode_name.startsWith("高"))tips.push("你给「高能量」模式打分最高，状态好时更适合挑战高价值硬任务。");
+  else tips.push("中能量模式最贴合你，按价值稳步推进即可。");
+  if(p.avg_consumption>=7)tips.push("你填的身心消耗普遍偏高，建议更多借助 AI/工具，并主动拆分长任务。");
+  else if(p.avg_consumption<=4)tips.push("你填的消耗普遍偏低，可以适度加码，把更多任务纳入今日。");
+  el.innerHTML=`
+    <div>累计使用次数：<b>${p.sessions}</b></div>
+    <div>平均打分：<b>${p.avg_rating} / 10</b></div>
+    <div>最适合你的模式：<b>${p.best_mode_name}</b></div>
+    <div>各模式平均打分：${modeStr}</div>
+    <div>常报消耗(均)：<b>${p.avg_consumption} / 10</b>　常报重要(均)：<b>${p.avg_importance} / 10</b></div>
+    <div style="margin-top:6px;color:var(--sub)">解读</div>
+    ${tips.map(t=>`<div>· ${t}</div>`).join("")}`;
+}
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),1800);
+}
+
+renderModes();renderTasks();renderProfile();
+</script>
+</body>
+</html>

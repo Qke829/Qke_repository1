@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en" data-page-node-id="OjIz54Ng6mYXn8BQLrRCo7">
+<head data-page-node-id="2tvhOMDwguRoMLVlaerDSJ">
+<meta charset="UTF-8" data-page-node-id="M17Wskql8STwjOjKKl63bI">
+<meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="AbUNmLFp1nbCF7mrCwgBe5">
+<title>Rock · Paper · Scissors</title>
+<style>
+  :root{
+    --card:rgba(255,255,255,.88);
+    --ink:#141a2a; --mute:#5b6476;
+    --line:#e3e8f2; --accent:#4f46e5;
+    --win:#c0392b; --lose:#157f4a; --tie:#6b7280;
+  }
+  *{box-sizing:border-box}
+  html{min-height:100%}
+  body{
+    margin:0; padding:34px 16px; color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    display:flex; justify-content:center; min-height:100vh;
+    /* 多层径向光斑 + 斜向渐变，滚动时固定不动 */
+    background:
+      radial-gradient(1100px 620px at 10% -10%, rgba(255,255,255,.95) 0%, rgba(255,255,255,0) 58%),
+      radial-gradient(900px 540px at 108% 6%,  rgba(139,92,246,.42) 0%, rgba(139,92,246,0) 62%),
+      radial-gradient(860px 560px at -12% 52%, rgba(56,189,248,.38) 0%, rgba(56,189,248,0) 62%),
+      radial-gradient(700px 480px at 92% 96%,  rgba(45,212,191,.30) 0%, rgba(45,212,191,0) 60%),
+      linear-gradient(155deg,#e0e7ff 0%,#eef2ff 20%,#f5f3ff 46%,#e0f2fe 74%,#f8fafc 100%);
+    background-attachment:fixed;
+  }
+  .wrap{width:100%; max-width:900px}          /* 大屏（最大化）下铺得更开 */
+  h1{font-size:28px; margin:0 0 6px; letter-spacing:.3px;
+     background:linear-gradient(90deg,#4338ca,#7c3aed 46%,#0284c7);
+     -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .sub{font-size:12.5px; color:var(--mute); margin:0 0 18px}
+  .card{
+    background:var(--card);
+    -webkit-backdrop-filter:blur(14px) saturate(150%);
+    backdrop-filter:blur(14px) saturate(150%);
+    border:1px solid rgba(255,255,255,.8);
+    border-radius:16px; padding:16px; margin-bottom:12px;
+    box-shadow:0 8px 26px rgba(31,41,72,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  .label{font-size:11px; font-weight:700; letter-spacing:.8px;
+         text-transform:uppercase; color:var(--mute); margin-bottom:8px}
+  .seg{display:flex; gap:8px; flex-wrap:wrap}
+  .seg button{
+    flex:1; min-width:190px; padding:10px 12px; border:1px solid var(--line);
+    background:rgba(255,255,255,.7); border-radius:12px; cursor:pointer; font-size:13.5px;
+    color:var(--ink); transition:.15s; text-align:left;
+  }
+  .seg button small{display:block; color:var(--mute); font-size:11.5px; margin-top:2px}
+  .seg button:hover{border-color:#c7cbd1; background:#fff}
+  .seg button.on{border-color:var(--accent); background:rgba(99,102,241,.13);
+                 box-shadow:0 0 0 3px rgba(99,102,241,.13)}
+  .row{display:flex; gap:10px; align-items:center}
+  input{
+    flex:1; padding:12px 14px; font-size:15px; border:1px solid var(--line);
+    border-radius:12px; outline:none; color:var(--ink); background:rgba(255,255,255,.92);
+  }
+  input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+  input:disabled{background:#f1f2f6; color:#8a93a5}
+  .btn{
+    padding:12px 20px; font-size:14px; border-radius:12px; border:none; cursor:pointer;
+    background:linear-gradient(180deg,#6366f1,#4f46e5); color:#fff; font-weight:600;
+    transition:.15s; box-shadow:0 4px 12px rgba(79,70,229,.28);
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:rgba(255,255,255,.85); color:var(--ink);
+             border:1px solid var(--line); box-shadow:none}
+  .btn:disabled{opacity:.45; cursor:not-allowed; filter:none}
+  .arena{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:4px 0 10px}
+  .side{text-align:center; padding:12px 6px; border-radius:14px;
+        background:linear-gradient(180deg,rgba(248,250,255,.95),rgba(240,244,255,.85));
+        border:1px solid var(--line)}
+  .side .who{font-size:11px; letter-spacing:.8px; text-transform:uppercase; color:var(--mute)}
+  .side .emo{font-size:46px; line-height:1.25}
+  .side .nm{font-size:13px; font-weight:600}
+  .verdict{text-align:center; font-size:21px; font-weight:700; margin:8px 0 2px}
+  .detail{text-align:center; font-size:12.5px; color:var(--mute); margin-bottom:2px;
+          white-space:pre-line}
+  .grid2{display:grid; grid-template-columns:230px 1fr; gap:12px}
+  @media(max-width:600px){
+    .grid2{grid-template-columns:1fr}
+    .row{flex-wrap:wrap} input{flex-basis:100%}
+    h1{font-size:23px}
+  }
+  .score div{display:flex; justify-content:space-between; padding:6px 0;
+             border-bottom:1px dashed var(--line); font-size:13.5px}
+  .score div:last-of-type{border:none}
+  .score b{font-family:ui-monospace,Consolas,monospace}
+  .meta{font-size:12px; color:var(--mute); margin-top:10px; white-space:pre-line}
+  ol{margin:0; padding-left:20px; max-height:190px; overflow:auto; font-size:12.5px;
+     font-family:ui-monospace,Consolas,monospace; color:#374151}
+  ol li{padding:2px 0}
+  .w{color:var(--win)} .l{color:var(--lose)} .t{color:var(--tie)}
+  .bye{color:var(--accent); font-weight:700}
+  kbd{background:#f3f4f6; border:1px solid var(--line); border-bottom-width:2px;
+      border-radius:5px; padding:1px 5px; font-size:11.5px}
+</style>
+</head>
+<body data-page-node-id="EhjCjOdFfWHAUjE3pCx5SV">
+<div class="wrap" data-page-node-id="kVRqXny1JNJ8dSjry4wHDP">
+  <h1 data-page-node-id="8g0uA492EBduDrr2ZYGHpV">Rock · Paper · Scissors</h1>
+  <p class="sub" data-page-node-id="vDzAI5JZf7x72FPd40daiH">Type your move in English — <kbd data-page-node-id="xaQ6ePVuYet7eRkQSzIQ2R">rock</kbd> / <kbd data-page-node-id="h18zGn1APO68z7ldZu4uw4">paper</kbd> / <kbd data-page-node-id="YRaZS7fBF4uSZ9EgXMaqBU">scissors</kbd> — then press Enter. In Free Play, type <kbd data-page-node-id="jRk2pQvNbL9xTd7wCmYh4G">n</kbd> to quit and see the final score.</p>
+
+  <div class="card" data-page-node-id="jEyVrrPo4toPrm83ENEsSe">
+    <div class="label" data-page-node-id="z8oUhghuKd2DdzNFCqtrkg">Mode</div>
+    <div class="seg" data-page-node-id="yOpPOWERTru1AtYuT7xjya">
+      <button id="m-free" class="on" onclick="setMode('free')" data-page-node-id="ZwoM160lpLVuoOaukxeGwC">
+        Free Play<small data-page-node-id="t3wzGFvDcCfGu3rkCDtCfv">无限局，输入 n 退出看总分</small>
+      </button>
+      <button id="m-best3" onclick="setMode('best3')" data-page-node-id="iO9MJTpqC7PJSy4VApZFHM">
+        Best of 3<small data-page-node-id="2AHP6DJQpk901TCUDk2r3Y">三局两胜，先赢 2 局者胜</small>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" data-page-node-id="RKGJTUWxmnzHOCo8UPUFP6">
+    <div class="row" data-page-node-id="0PElPrJELAAxtypIFLMum8">
+      <input id="inp" type="text" autocomplete="off" spellcheck="false"
+             placeholder="Type: rock / paper / scissors  (n = quit)"
+             data-page-node-id="R7QbVLb0RVtCD2tlMNlvhf">
+      <button id="play" class="btn" onclick="play()" data-page-node-id="fOhIU84tlF4Qzu4CENdeLI">Play</button>
+      <button class="btn ghost" onclick="reset()" data-page-node-id="suoPwrcnoKeJonjLfWhKn5">Reset</button>
+    </div>
+  </div>
+
+  <div class="card" data-page-node-id="upU2BxMiempsD9CwaCCzln">
+    <div class="arena" data-page-node-id="JfXduNJVN5nIChtOLZgEBa">
+      <div class="side" data-page-node-id="hznGHREFwOXRWpP4veCxtT"><div class="who" data-page-node-id="DUsYE8odORX6gfMjx9VhUe">You</div>
+        <div class="emo" id="youEmo" data-page-node-id="2J3hLHfsuRxJOEBJN8nSkD">❓</div><div class="nm" id="youNm" data-page-node-id="GECF2lIorUUBkn83LoAVIu">—</div></div>
+      <div class="side" data-page-node-id="UQQoEKYiF4phgJWicDWPQw"><div class="who" data-page-node-id="CH0D4jOoRcyLO4ObHW8PJf">Computer</div>
+        <div class="emo" id="cpuEmo" data-page-node-id="O1fnn8eTL3HdeEa5D3c3F6">❓</div><div class="nm" id="cpuNm" data-page-node-id="kYAaiQsrkFV93zdwq2THbC">—</div></div>
+    </div>
+    <div class="verdict" id="verdict" data-page-node-id="DdKw8hDQtmJ0axEvYD4x6D">Ready when you are.</div>
+    <div class="detail" id="detail" data-page-node-id="HUS8UeYFr0RwTfp0cV5Rrz">Waiting for your move…</div>
+  </div>
+
+  <div class="grid2" data-page-node-id="BphvrRs96ojfeil1ld9zgG">
+    <div class="card score" data-page-node-id="KQ6C11QcE6ekCXzc76o1jO">
+      <div class="label" data-page-node-id="KjxPiOUJqZibKh8JHcFO9c">Score</div>
+      <div data-page-node-id="V6rUE4GPiL7MTfHNeqkd93"><span data-page-node-id="jinP7PSzGBuhRWtFS11XfP">You</span><b id="ps" data-page-node-id="AFQI8gTdO8mDi6vn2OJtQr">0</b></div>
+      <div data-page-node-id="bBiVWDhpg7K0R5HHxXuOhZ"><span data-page-node-id="1XNYK2RtCypZNskDn7DPDT">Computer</span><b id="cs" data-page-node-id="DcDBppTLXF22CxRyVEPgeI">0</b></div>
+      <div data-page-node-id="PMYJWLC66imaUk5FTyxkBN"><span data-page-node-id="Al0BLT4Dp2TMSfonE904KG">Draws</span><b id="ds" data-page-node-id="KCxXggjzx5Eqm8ztObzInm">0</b></div>
+      <div class="meta" id="meta" data-page-node-id="XoXuSDqE2DILdPD4XiBkjT">Round 0 · type n to quit</div>
+    </div>
+    <div class="card" data-page-node-id="S25b72waT1ske11B9M3g9y">
+      <div class="label" data-page-node-id="LFukKmViWDCVzZGjrjgQyD">History</div>
+      <ol id="hist" data-page-node-id="CEAU0h5cf6Ave9pGOOXa4s"></ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const CHOICES = ["rock", "paper", "scissors"];
+const WIN_OVER = {rock:"scissors", scissors:"paper", paper:"rock"};
+const ACTION = {
+  "rock|scissors":"Rock crushes Scissors",
+  "scissors|paper":"Scissors cuts Paper",
+  "paper|rock":"Paper covers Rock"
+};
+const SYM = {rock:"✊", paper:"✋", scissors:"✌️"};
+const QUIT_KEY = "n";
+
+let mode = "free";
+let ps = 0, cs = 0, ds = 0, round = 0, done = false;
+
+const $ = id => document.getElementById(id);
+const inp = $("inp");
+inp.addEventListener("keydown", e => { if (e.key === "Enter") play(); });
+
+/* 判定纯函数：返回 {result, detail} —— result ∈ win | lose | tie */
+function judge(p, c){
+  if (p === c) return {result:"tie", detail:`Both chose ${p} — Tie!`};
+  if (WIN_OVER[p] === c)
+    return {result:"win", detail:`${ACTION[p+"|"+c]} — You WIN!`};
+  return {result:"lose", detail:`${ACTION[c+"|"+p]} — You LOSE!`};
+}
+
+function setMode(m){
+  mode = m;
+  $("m-free").classList.toggle("on", m === "free");
+  $("m-best3").classList.toggle("on", m === "best3");
+  reset();
+}
+
+function reset(){
+  ps = cs = ds = round = 0; done = false;
+  inp.value = ""; inp.disabled = false;
+  $("play").disabled = false;
+  $("youEmo").textContent = "❓"; $("youNm").textContent = "—";
+  $("cpuEmo").textContent = "❓"; $("cpuNm").textContent = "—";
+  $("verdict").textContent = "Ready when you are.";
+  $("verdict").style.color = "var(--ink)";
+  $("detail").textContent = "Waiting for your move…";
+  $("hist").innerHTML = "";
+  paint();
+  inp.focus();
+}
+
+function paint(){
+  $("ps").textContent = ps; $("cs").textContent = cs; $("ds").textContent = ds;
+  if (done) return;                       // 终局文案由 finish 负责
+  $("meta").textContent = mode === "best3"
+    ? `Round ${round + 1} · first to 2 wins`
+    : `Round ${round} · type ${QUIT_KEY} to quit`;
+}
+
+function lockInput(){
+  done = true;
+  inp.value = ""; inp.disabled = true;
+  $("play").disabled = true;
+}
+
+/* 自由模式：输入 n 退出，结算最终得分 */
+function quitGame(){
+  lockInput();
+  const total = ps + cs + ds;
+  const outcome = ps > cs ? "You are ahead!" : cs > ps ? "Computer is ahead." : "Dead even.";
+  $("verdict").textContent = `👋 Game over · Final score ${ps}-${cs}`;
+  $("verdict").style.color = "var(--accent)";
+  $("detail").textContent =
+    `${total} round(s) played · You ${ps} · Computer ${cs} · Draws ${ds}\n${outcome} Press Reset to play again.`;
+  if (round > 0){
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="bye">---- you quit the game ----</span>`;
+    $("hist").appendChild(li);
+    $("hist").scrollTop = $("hist").scrollHeight;
+  }
+  $("meta").textContent = `Final · ${ps}-${cs} (${ds} draws)`;
+}
+
+function play(){
+  if (done) return;
+  const raw = inp.value.trim().toLowerCase();
+
+  // 退出指令：仅在自由模式生效
+  if (raw === QUIT_KEY){
+    if (mode !== "free"){
+      $("verdict").textContent = `'${QUIT_KEY}' is Free Play only`;
+      $("verdict").style.color = "var(--tie)";
+      $("detail").textContent = "Best of 3 must finish first — press Reset to switch mode.";
+      inp.value = ""; inp.focus();
+      return;
+    }
+    quitGame();
+    return;
+  }
+
+  const p = raw;
+  if (!CHOICES.includes(p)){
+    $("verdict").textContent = "Invalid input";
+    $("verdict").style.color = "var(--win)";
+    $("detail").textContent =
+      `Please type exactly: rock, paper or scissors\n(Free Play: type ${QUIT_KEY} to quit)`;
+    inp.value = ""; inp.focus();
+    return;
+  }
+
+  const c = CHOICES[Math.floor(Math.random() * 3)];
+  const {result, detail} = judge(p, c);
+  round++;
+  if (result === "win") ps++;
+  else if (result === "lose") cs++;
+  else ds++;
+
+  const head = {win:"You WIN!", lose:"You LOSE!", tie:"TIE!"}[result];
+  const color = {win:"var(--win)", lose:"var(--lose)", tie:"var(--tie)"}[result];
+
+  $("youEmo").textContent = SYM[p];  $("youNm").textContent = p[0].toUpperCase()+p.slice(1);
+  $("cpuEmo").textContent = SYM[c];  $("cpuNm").textContent = c[0].toUpperCase()+c.slice(1);
+  $("verdict").textContent = head;
+  $("verdict").style.color = color;
+  $("detail").textContent = `Computer chose ${c[0].toUpperCase()+c.slice(1)}\n${detail}`;
+
+  const cls = {win:"w", lose:"l", tie:"t"}[result];
+  const li = document.createElement("li");
+  li.innerHTML = `R${round}: you=${p.padEnd(8," ")} cpu=${c.padEnd(8," ")} <span class="${cls}">${result.toUpperCase()}</span>`;
+  $("hist").appendChild(li);
+  $("hist").scrollTop = $("hist").scrollHeight;
+
+  inp.value = ""; inp.focus();
+
+  if (mode === "best3" && (ps === 2 || cs === 2)){
+    lockInput();
+    const won = ps > cs;
+    $("verdict").textContent = won
+      ? `🏆 You win the match ${ps}-${cs}!`
+      : `💔 You lost the match ${ps}-${cs}`;
+    $("verdict").style.color = won ? "var(--win)" : "var(--lose)";
+    $("detail").textContent = `Draws ${ds} · Press Reset to play again.`;
+    $("meta").textContent = `Final · ${ps}-${cs}`;
+    return;
+  }
+  paint();
+}
+
+paint();
+</script>
+</body>
+</html>

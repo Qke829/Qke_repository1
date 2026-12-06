@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="yG2UdCh3CYQ9r292gtbIXJ">
+<head data-page-node-id="JzTepS8alnuPR2v4ljAxD2">
+<meta charset="UTF-8" data-page-node-id="jhanGaUD0UdTy6RkZtcKBF">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" data-page-node-id="nhwDPHfllVoxVXm151AKVT">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>飞勺追猴 · 打字追逐</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", system-ui, sans-serif;
+    background: linear-gradient(160deg, #cdeafe, #e9f7ff 60%, #d8f0e0);
+    color: #1d2b45; overflow: hidden; touch-action: manipulation;
+  }
+  /* 竖向整屏布局：上面「舞台」放游戏画面，下面留给虚拟键盘 —— 两者各占各位、永不重叠 */
+  #wrap {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    background: #bfe3ff; overflow: hidden;
+  }
+  /* 舞台：铺满键盘以上的全部空间（画面不再缩成中间一条） */
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: rgba(225,242,255,.86); backdrop-filter: blur(3px);
+    text-align: center; padding: 16px; z-index: 5;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .overlay.hidden { display: none; }
+  .title { font-size: clamp(22px, 5vw, 40px); font-weight: 800; color: #173a66; margin: 0; }
+  .sub { font-size: clamp(12px, 2.6vw, 16px); color: #3a567c; max-width: 600px; margin: 0; line-height: 1.5; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .label { width: 100%; font-size: clamp(13px, 3vw, 18px); font-weight: 700; color: #283b5a; margin-top: 6px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 18px; font-size: clamp(14px, 3.4vw, 19px);
+    font-weight: 700; cursor: pointer; color: #fff; background: #9fb3c8; transition: transform .08s, background .15s;
+    min-width: 92px;
+  }
+  .btn:active { transform: scale(.95); }
+  .btn.on.time { background: #3f86d6; }
+  .btn.on.easy { background: #3fae6a; }
+  .btn.on.normal { background: #e0a031; }
+  .btn.on.hard { background: #d2554f; }
+  .btn.start { background: #2563c7; font-size: clamp(16px, 4vw, 22px); padding: 14px 36px; margin-top: 8px; }
+  .score-big { font-size: clamp(30px, 8vw, 56px); font-weight: 800; color: #173a66; }
+  .stat { font-size: clamp(14px, 3.4vw, 20px); color: #2c456a; }
+  .hint { font-size: clamp(11px, 2.4vw, 14px); color: #5a708f; margin-top: 4px; }
+
+  /* 虚拟键盘：走普通文档流，永远待在舞台下方（不再浮在画面上，也不会跟任何按钮重叠） */
+  #keyboard {
+    flex: 0 0 auto; display: none; flex-direction: column; align-items: center; gap: 5px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    background: rgba(18,28,48,.92); z-index: 6;
+  }
+  #keyboard.show { display: flex; }
+  .kb-row { display: flex; gap: 4px; justify-content: center; width: 100%; max-width: 640px; }
+  .kb-key {
+    flex: 1 1 0; max-width: 44px; height: 46px; min-width: 24px;
+    border: none; border-radius: 8px; font-size: 18px; font-weight: 800;
+    background: #eef3fb; color: #1d2b45; cursor: pointer; user-select: none;
+    -webkit-user-select: none; touch-action: manipulation; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .kb-key:active { background: #b9d2f2; }
+  .kb-del { background: #f4c2c2; max-width: 58px; flex: 0 0 auto; }
+  .kb-del:active { background: #e79a9a; }
+
+  /* 键盘开关：放在舞台左下角（画面内的空位），只在游戏中出现 */
+  #kbToggle {
+    position: absolute; left: 10px; bottom: 10px; z-index: 7; display: none;
+    border: none; border-radius: 10px; padding: 7px 11px; font-size: 15px; font-weight: 700;
+    background: rgba(18,28,48,.66); color: #fff; cursor: pointer; user-select: none;
+  }
+  #kbToggle.show { display: block; }
+
+  /* 菜单里的微信小提示 / 复制链接 / 版本号 */
+  .wxhint { font-size: clamp(11px, 2.4vw, 14px); color: #3f5f80; margin: 0; max-width: 620px; line-height: 1.5; }
+  #copyLink {
+    border: none; border-radius: 10px; padding: 7px 14px;
+    background: #dbe9f8; color: #2b4a70; font-weight: 700;
+    font-size: clamp(12px, 2.6vw, 15px); cursor: pointer;
+  }
+  #buildTag { font-size: clamp(10px, 2.2vw, 12px); color: #7d93ad; margin: 0; }
+
+  /* 手机横屏时提示竖屏（横屏下打字区会被键盘压得很扁） */
+  #portraitHint {
+    display: none; position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+    z-index: 8; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(18,28,48,.62); color: #fff; pointer-events: none; white-space: nowrap;
+  }
+  @media (orientation: landscape) and (pointer: coarse) {
+    #portraitHint { display: block; }
+  }
+
+  /* 窄屏 / 矮屏（横屏或软键盘占位）时，把浮层压紧一点 */
+  @media (max-width: 760px), (max-height: 560px) {
+    .overlay { gap: clamp(6px, 1.4vh, 12px); padding: clamp(8px, 2.4vh, 18px); }
+  }
+</style>
+</head>
+<body data-page-node-id="NGu2Y6QbT3todd32mDGI5J">
+<div id="wrap" data-page-node-id="7ZMmZx7dznenmdaS9iGgCq">
+  <!-- ===== 舞台：游戏画面 + 各类浮层（只占键盘以上的空间） ===== -->
+  <div id="stage" data-page-node-id="stageBox">
+    <canvas id="game" data-page-node-id="fXrF4FZVbKXh86HKU1Gews"></canvas>
+    <div id="portraitHint">↻ 竖屏玩更舒服（横屏打字区会被压扁）</div>
+
+    <!-- 键盘开关：舞台左下角，只在游戏中出现，绝不与虚拟键盘重叠 -->
+    <button id="kbToggle" type="button" aria-label="开/关虚拟键盘">⌨</button>
+
+    <!-- 菜单 -->
+    <div id="menu" class="overlay" data-page-node-id="ivC0dNWpH0r1zejKWAe55Z">
+      <h1 class="title" data-page-node-id="8jAVKkSzJyW61hcMEPlrzH">🥄 飞勺追猴 · 打字追逐 🐵</h1>
+      <p class="sub" data-page-node-id="s1BJ442YSMPWa0ApzzZSgI">你是一只会飞的汤勺（追逐者），前方逃跑的是猴子。<br data-page-node-id="Me09BTGOPL6hoyBI1B6qEb">
+         用键盘打出上方的单词，打对就加速冲向猴子；<br data-page-node-id="JEjBxCiYQYHXAXtpRPIk7R">
+         追上就狠狠敲它脑袋得分，猴子被打会抱头痛哭并往前逃窜；<br data-page-node-id="uqtQ9SZOX7HAAKXTXVlwtm">
+         落后太远，猴子会转身露红屁股拍打挑衅你！</p>
+      <div class="label" data-page-node-id="3U1CTWQVIIpY531OCEXlJ5">选择时长</div>
+      <div class="row" id="timeRow" data-page-node-id="BbAV52VmO0gYutOdF7WdSW">
+        <button class="btn time" data-time="60" data-page-node-id="eFwTvSWvmBXyH3Qyo3yBZk">1 分钟</button>
+        <button class="btn time on" data-time="120" data-page-node-id="BLaCcchN5LkG8EfWwz60Mi">2 分钟</button>
+        <button class="btn time" data-time="180" data-page-node-id="kUdwRL6sqV79Urq6lBHcUZ">3 分钟</button>
+      </div>
+      <div class="label" data-page-node-id="Q6A8auFKSXmlCVL8PqK1KA">选择难度</div>
+      <div class="row" id="diffRow" data-page-node-id="apWCGKXEDTXA16aS8zZcZI">
+        <button class="btn easy" data-diff="easy" data-page-node-id="Ypc3gUMXlVCTdPDz4wVOZZ">简单</button>
+        <button class="btn normal on" data-diff="normal" data-page-node-id="mM4CaQlXraJnnRlSETgxaf">普通</button>
+        <button class="btn hard" data-diff="hard" data-page-node-id="yyaO3fgVx19E60Q5OWXy06">困难</button>
+      </div>
+      <div class="stat" id="menuRecords" data-page-node-id="menuRec"></div>
+      <button class="btn start" id="startBtn" data-page-node-id="kl9D9bOS8FldzGGZcgghde">开始游戏 ▶</button>
+      <p class="hint" data-page-node-id="m0KG7GsvupMjomVs4CfbJx">💡 手机点屏幕下方的虚拟键盘，电脑直接用键盘打字。</p>
+      <p class="wxhint">微信里若画面不全，点右上角 <b>···</b> → <b>在浏览器中打开</b> 即可全屏。</p>
+      <button id="copyLink" type="button">复制游戏链接</button>
+      <p id="buildTag">版本 v4 · 2026-10-15</p>
+    </div>
+
+    <!-- 结算 -->
+    <div id="over" class="overlay hidden" data-page-node-id="77Ed2JNr9B5H6Geae7ZVSK">
+      <h1 class="title" data-page-node-id="iVZzdTJx4rtWSUL5SbcuFv">⏰ 时间到！</h1>
+      <div class="score-big" id="finalScore" data-page-node-id="t0SgQr2v0HcMShSZHl22fF">0</div>
+      <div class="stat" id="finalStats" data-page-node-id="5MTdLnfSUFvK7Wl2x5HTN0"></div>
+      <div class="stat" id="finalRecords" data-page-node-id="finalRec"></div>
+      <button class="btn start" id="againBtn" data-page-node-id="WR31UarTpc95or2N4IEGcq">再来一局 ▶</button>
+      <button class="btn" id="backBtn" style="background:#7d97b8" data-page-node-id="7tINRAk805wbeaywyHcXj0">返回菜单</button>
+    </div>
+  </div>
+
+  <!-- 手机虚拟键盘（JS 生成按键）——独立一行，永远不覆盖舞台 -->
+  <div id="keyboard" class="" data-page-node-id="kbWrap"></div>
+</div>
+
+<script>
+"use strict";
+(function(){
+  const W = 960;
+  let H = 540;                                  // 逻辑高度：随舞台比例动态变化
+  const canvas = document.getElementById('game');
+  const stage = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- 参数（与 pygame 版保持一致） ----------
+  const DIFF = {
+    easy:   { monkey_speed:18, taunt_gap:540, catch_gap:95, start_gap:280, lurch:30, pts:12 },
+    normal: { monkey_speed:30, taunt_gap:520, catch_gap:85, start_gap:300, lurch:42, pts:16 },
+    hard:   { monkey_speed:48, taunt_gap:500, catch_gap:78, start_gap:320, lurch:55, pts:22 },
+  };
+  const DIFF_NAMES = { easy:"简单", normal:"普通", hard:"困难" };
+  const TIME_NAMES = { 60:"1 分钟", 120:"2 分钟", 180:"3 分钟" };
+  const CHAR_ADVANCE = 32, WRONG_PENALTY = 12, PAIN_TIME = 0.9, TAUNT_TIME = 1.6, TAUNT_PULLBACK = 80;
+  const WORDS = ["banana","chase","spoon","monkey","jump","fly","catch","run","swing","tree","fruit","speed","fast","dash","zoom","beat","hit","head","yummy","trick","smart","quick","bold","wild","leaf","vine","jungle","crash","smash","punch","bonk","race","gain","lead","near","far","fling","toss","spin","dizzy","laugh","tease","taunt","angry","happy","brave","clever","naughty","silly","funny","giggly","snack","peel","crunch","munch","tasty","sweet","good","nice","win","play","top","hot","cool","swift","rage","fury","bounce","flip"];
+
+  // ---------- 各难度最佳纪录（localStorage 持久化） ----------
+  // 记录项：分均痛击(hpm) / 分均得分(spm) / 连击最佳(combo)
+  const REC_KEY = 'tc_records_v1';
+  function loadRecords(){
+    try { return JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch(e){ return {}; }
+  }
+  function saveRecords(all){
+    try { localStorage.setItem(REC_KEY, JSON.stringify(all)); } catch(e){}
+  }
+  function getRec(diff){
+    const all = loadRecords(); return all[diff] || null;
+  }
+  // minutes：本局实际分钟数；返回 {best, isNew:{hpm,spm,combo}}
+  function updateRecords(diff, hits, score, maxCombo, minutes){
+    const all = loadRecords();
+    const cur = all[diff] || { hpm:0, spm:0, combo:0 };
+    const hpm = hits / minutes, spm = score / minutes;
+    const isNew = { hpm:false, spm:false, combo:false };
+    if(hpm > cur.hpm){ cur.hpm = hpm; isNew.hpm = true; }
+    if(spm > cur.spm){ cur.spm = spm; isNew.spm = true; }
+    if(maxCombo > cur.combo){ cur.combo = maxCombo; isNew.combo = true; }
+    all[diff] = cur; saveRecords(all);
+    return { best: cur, isNew };
+  }
+  function refreshMenuRecords(){
+    const el = document.getElementById('menuRecords');
+    if(!el) return;
+    const r = getRec(selDiff);
+    if(r){
+      el.innerHTML = '🏆 最佳纪录（'+DIFF_NAMES[selDiff]+'）：分均痛击 '+r.hpm.toFixed(1)+' 次/分 · 分均得分 '+r.spm.toFixed(1)+' · 连击最佳 x'+r.combo;
+    } else {
+      el.textContent = '🏆 最佳纪录（'+DIFF_NAMES[selDiff]+'）：暂无，去创造第一条吧！';
+    }
+  }
+
+  // ---------- 自适应：世界高度跟随舞台比例，画面永远铺满可视区 ----------
+  let scale = 1, offX = 0, offY = 0;
+  function resize(){
+    const w = stage.clientWidth || canvas.getBoundingClientRect().width || W;
+    const h = stage.clientHeight || canvas.getBoundingClientRect().height || 540;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    // 关键：逻辑高度 = 宽度 × 舞台高宽比 → 世界比例与舞台一致，不再上下留白、不再缩成中间一条
+    H = Math.max(380, Math.min(1800, Math.round(W * h / Math.max(1, w))));
+    scale = Math.min(canvas.width / W, canvas.height / H);
+    offX = (canvas.width - W * scale) / 2;
+    offY = (canvas.height - H * scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', ()=>setTimeout(resize, 150));
+  // 软键盘收放会改变舞台高度 → 立即重算（读 clientHeight 会强制同步重排，拿到的一定是新值）
+  function relayout(){ resize(); }
+
+  // 竖向布局：由 H 推导角色尺度与各纵向锚点，保证任何屏幕比例下词框/角色/地面都不打架
+  function layout(){
+    const k = Math.max(0.72, Math.min(1.15, H / 540));       // 角色与词框的统一尺度
+    const horizon = Math.round(H - Math.max(72, H * 0.26));  // 地平线
+    const headTop = horizon - 106 * k;                       // 猴子头顶（含耳朵）
+    const boxH = Math.round(68 * k);                         // 词框高度
+    const boxTop = Math.max(74, Math.min(Math.round(H * 0.10),
+                     Math.round(headTop - boxH - 40)));      // 词框贴天空顶部，且绝不压到角色
+    return { k, horizon, headTop, boxTop, boxH };
+  }
+
+  // ====================================================================
+  //  绘制
+  // ====================================================================
+  const SKY_TOP=[135,206,250], SKY_BOT=[224,246,255];
+  const GROUND=[120,190,110], GROUND_DARK=[95,160,90];
+
+  function drawBackground(scroll, t){
+    const { horizon } = layout();
+    for(let y=0;y<H;y+=4){                       // 天空渐变铺满整个逻辑高度
+      const f=Math.min(1, y/Math.max(1,horizon));
+      const r=SKY_TOP[0]+(SKY_BOT[0]-SKY_TOP[0])*f;
+      const g=SKY_TOP[1]+(SKY_BOT[1]-SKY_TOP[1])*f;
+      const b=SKY_TOP[2]+(SKY_BOT[2]-SKY_TOP[2])*f;
+      ctx.fillStyle=`rgb(${r|0},${g|0},${b|0})`;
+      ctx.fillRect(0,y,W,4);
+    }
+    // 云：沿天空纵向铺开（高屏也不空）
+    for(let i=0;i<5;i++){
+      const cx=((W*0.12+i*260-scroll*0.15)%(W+260))-130;
+      const cy=Math.round(horizon*(0.12+i*0.15));
+      ctx.fillStyle="rgba(255,255,255,.88)";
+      ctx.beginPath(); ctx.ellipse(cx,cy,45,17,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx+40,cy-12,34,15,0,0,Math.PI*2); ctx.fill();
+    }
+    // 远山：贴着地平线，做出纵深
+    for(let i=0;i<4;i++){
+      const hx=((W*0.15+i*300-scroll*0.05)%(W+420))-210;
+      ctx.fillStyle="rgba(148,203,168,.75)";
+      ctx.beginPath(); ctx.ellipse(hx,horizon,175,58,0,Math.PI,Math.PI*2); ctx.fill();
+    }
+    // 地面
+    ctx.fillStyle=`rgb(${GROUND[0]},${GROUND[1]},${GROUND[2]})`;
+    ctx.fillRect(0,horizon,W,H-horizon);
+    ctx.fillStyle=`rgb(${GROUND_DARK[0]},${GROUND_DARK[1]},${GROUND_DARK[2]})`;
+    ctx.fillRect(0,horizon,W,8);
+    // 草纹：整片地面铺满（不再只画地平线附近两行）
+    const stripe=60, off=((scroll%stripe)+stripe)%stripe;
+    ctx.strokeStyle=`rgb(${GROUND_DARK[0]},${GROUND_DARK[1]},${GROUND_DARK[2]})`;
+    ctx.lineWidth=4;
+    let row=0;
+    for(let y=horizon+26;y<H-4;y+=46,row++){
+      const shift=(row%2)*18;
+      for(let x=-off+shift;x<W;x+=stripe){
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+28,y); ctx.stroke();
+      }
+    }
+  }
+
+  function drawSpoon(x,y,t,lunge){
+    const flap=Math.sin(t*14)*7;
+    const bx=x+(lunge||0)*26;
+    const by=y+Math.sin(t*3)*6;
+    // 翅膀
+    ctx.fillStyle="#f5f5ff";
+    for(const s of [-1,1]){
+      ctx.beginPath(); ctx.ellipse(bx+s*6+s*10-8+8, by-26+flap*s, 14, 6, 0,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle="#d2d2e6"; ctx.lineWidth=2; ctx.stroke();
+    }
+    // 勺柄
+    ctx.strokeStyle="#c8c8d2"; ctx.lineWidth=9; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(bx,by-6); ctx.lineTo(bx-30,by+40); ctx.stroke();
+    ctx.strokeStyle="#aaaab9"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(bx,by-6); ctx.lineTo(bx-30,by+40); ctx.stroke();
+    // 勺碗
+    ctx.save();
+    ctx.translate(bx-32,by-40);
+    ctx.fillStyle="#e1e4eb"; ctx.beginPath(); ctx.ellipse(32,24,30,22,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#b4b9c8"; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(24,18,13,7,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+    // 脸
+    const eye_y=by-22;
+    ctx.fillStyle="#282832"; ctx.beginPath(); ctx.arc(bx-10,eye_y,4,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx+10,eye_y,4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#c85a6e"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(bx,eye_y+10,10,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+    ctx.fillStyle="rgba(255,160,170,.7)";
+    ctx.beginPath(); ctx.arc(bx-18,eye_y+6,5,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx+18,eye_y+6,5,0,Math.PI*2); ctx.fill();
+  }
+
+  function drawMonkeyRun(x,y,t){
+    const bob=Math.sin(t*12)*5, cy=y+bob;
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=6; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(x-22,cy+18); ctx.lineTo(x-40,cy+2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x-40,cy+2); ctx.lineTo(x-46,cy+18); ctx.stroke();
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.ellipse(x,cy+18,22,25,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#d2b496"; ctx.beginPath(); ctx.ellipse(x,cy+19,12,13,0,0,Math.PI*2); ctx.fill();
+    const legSwing=Math.sin(t*12)*10;
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=8;
+    ctx.beginPath(); ctx.moveTo(x-8,cy+38); ctx.lineTo(x-8+legSwing,cy+54); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+8,cy+38); ctx.lineTo(x+8-legSwing,cy+54); ctx.stroke();
+    const armSwing=Math.cos(t*12)*12;
+    ctx.lineWidth=7;
+    ctx.beginPath(); ctx.moveTo(x-18,cy+6); ctx.lineTo(x-30-armSwing,cy+14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+18,cy+6); ctx.lineTo(x+30+armSwing,cy+14); ctx.stroke();
+    const hy=cy-26;
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.arc(x,hy,22,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#d2b496"; ctx.beginPath(); ctx.ellipse(x,hy+4,14,11,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#282832"; ctx.beginPath(); ctx.arc(x-8,hy-2,4,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+8,hy-2,4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(x,hy+8,6,0.1*Math.PI,0.9*Math.PI); ctx.stroke();
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.arc(x-22,hy,7,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+22,hy,7,0,Math.PI*2); ctx.fill();
+  }
+
+  function drawMonkeyPain(x,y,t){
+    const cy=y-4+Math.sin(t*20)*2;
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.ellipse(x,cy+18,22,25,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#d2b496"; ctx.beginPath(); ctx.ellipse(x,cy+19,12,13,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=7; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(x-18,cy+2); ctx.lineTo(x-12,cy-26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+18,cy+2); ctx.lineTo(x+12,cy-26); ctx.stroke();
+    const hy=cy-28;
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.arc(x,hy,22,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#d2b496"; ctx.beginPath(); ctx.ellipse(x,hy+4,14,11,0,0,Math.PI*2); ctx.fill();
+    const ex=6;
+    ctx.strokeStyle="#b41e1e"; ctx.lineWidth=3;
+    for(const sgn of [-1,1]){
+      const px=x+sgn*8;
+      ctx.beginPath(); ctx.moveTo(px-ex,hy-4); ctx.lineTo(px+ex,hy+4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px+ex,hy-4); ctx.lineTo(px-ex,hy+4); ctx.stroke();
+    }
+    ctx.fillStyle="#962832"; ctx.beginPath(); ctx.ellipse(x,hy+10,6,4.5,0,0,Math.PI*2); ctx.fill();
+    for(let i=0;i<3;i++){
+      const a=t*6+i*(Math.PI*2/3);
+      const sx=x+Math.cos(a)*26, sy=hy-26+Math.sin(a)*8;
+      ctx.fillStyle="#ffdc3c"; ctx.beginPath(); ctx.arc(sx,sy,4,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle="#96c8ff"; ctx.beginPath(); ctx.arc(x+24,hy,3,0,Math.PI*2); ctx.fill();
+  }
+
+  function drawMonkeyTaunt(x,y,t){
+    const cy=y+4;
+    ctx.fillStyle="#78503a"; ctx.beginPath(); ctx.ellipse(x,cy+18,26,28,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#78503a"; ctx.beginPath(); ctx.arc(x,cy-30,20,0,Math.PI*2); ctx.fill();
+    const butt_y=cy+14;
+    ctx.fillStyle="#dc3c46"; ctx.beginPath(); ctx.ellipse(x,butt_y,18,14,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#961e28"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x,butt_y+2); ctx.lineTo(x,butt_y+24); ctx.stroke();
+    const slap=(Math.sin(t*16)*0.5+0.5);
+    const hand_y=butt_y+10-slap*14;
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=8; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(x+24,cy); ctx.lineTo(x+22,hand_y); ctx.stroke();
+    ctx.fillStyle="#8c5f3c"; ctx.beginPath(); ctx.arc(x+22,hand_y,7,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#78503a"; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(x-22,cy-6); ctx.lineTo(x-40,cy-26); ctx.stroke();
+  }
+
+  // ====================================================================
+  //  游戏对象
+  // ====================================================================
+  let game = null;
+  function newGame(diff, dur){
+    return {
+      diff, p: DIFF[diff], duration: dur,
+      gap: DIFF[diff].start_gap, score: 0, combo: 0, maxCombo: 0,
+      timeLeft: dur, target: pickWord(), typed: 0,
+      monkey_state: "run", state_t: 0, pain_lurch: 0,
+      shake: 0, scroll: 0, t: 0, flash: 0, hits: 0, over: false, last_gain: 0,
+    };
+  }
+  function pickWord(){
+    let w; do { w = WORDS[(Math.random()*WORDS.length)|0]; } while(w.length<3);
+    return w;
+  }
+  let wordRefreshCount = 0;                  // 仅用于测试：统计"换词"发生次数
+  function refreshWord(g){ wordRefreshCount++; g.target = pickWord(); g.typed = 0; }
+
+  function onChar(g, ch){
+    if(g.over || g.monkey_state==="pain") return;
+    ch = ch.toLowerCase();
+    if(g.typed < g.target.length && ch === g.target[g.typed]){
+      g.typed++; g.gap -= CHAR_ADVANCE; g.combo++;
+      g.maxCombo = Math.max(g.maxCombo, g.combo);
+      if(g.typed >= g.target.length){
+        g.score += 2;
+        // 若打完这个词的同时会触发"击中猴子"，则把换词交给痛击结束那一刻统一进行，避免连续刷新两次
+        const willCatch = (g.monkey_state==="run" && g.gap <= g.p.catch_gap);
+        if(!willCatch){ refreshWord(g); }
+      }
+      checkCatch(g);
+    } else {
+      g.gap += WRONG_PENALTY; g.combo = 0; g.shake = 6;
+    }
+  }
+  function checkCatch(g){
+    if(g.monkey_state==="run" && g.gap <= g.p.catch_gap){
+      g.monkey_state="pain"; g.state_t=0; g.pain_lurch=0; g.shake=12; g.flash=1.0; g.hits++;
+      const gain = g.p.pts * g.target.length + g.combo*2;
+      g.score += gain; g.last_gain = gain;
+    }
+  }
+  function update(g, dt){
+    if(g.over) return;
+    g.t += dt;
+    g.scroll += (g.p.monkey_speed*0.6 + Math.max(0, g.p.start_gap - g.gap)*0.05) * dt;
+    if(g.shake>0) g.shake = Math.max(0, g.shake - dt*30);
+    if(g.flash>0) g.flash = Math.max(0, g.flash - dt*3);
+    g.timeLeft -= dt;
+    if(g.timeLeft<=0){ g.timeLeft=0; g.over=true; return; }
+
+    if(g.monkey_state==="pain"){
+      g.state_t += dt;
+      g.pain_lurch = Math.min(g.p.lurch, g.state_t/PAIN_TIME*g.p.lurch);
+      if(g.state_t>=PAIN_TIME){
+        g.gap = g.p.start_gap + Math.round(g.pain_lurch);
+        g.monkey_state="run"; g.state_t=0; g.pain_lurch=0; refreshWord(g);
+      }
+    } else if(g.monkey_state==="taunt"){
+      g.state_t += dt;
+      if(g.state_t>=TAUNT_TIME){
+        g.gap = Math.max(g.p.catch_gap+20, g.gap - TAUNT_PULLBACK);
+        g.monkey_state="run"; g.state_t=0;
+      }
+    } else {
+      g.gap += g.p.monkey_speed*dt;
+      if(g.gap >= g.p.taunt_gap){ g.monkey_state="taunt"; g.state_t=0; }
+    }
+  }
+
+  // ---------- 文字 ----------
+  function text(str, x, y, size, color, align){
+    ctx.fillStyle=color; ctx.textAlign=align||"left"; ctx.textBaseline="alphabetic";
+    ctx.font = `700 ${size}px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif`;
+    ctx.fillText(str, x, y);
+  }
+
+  function renderGame(g){
+    const L = layout(), k = L.k, horizon = L.horizon;
+    drawBackground(g.scroll, g.t);
+    const monkey_y = horizon - 54*k, spoon_y = horizon - 62*k;   // 脚踩地平线
+    const spoon_x = Math.max(70, 600 - g.gap);
+    const monkey_x = 600 + (g.monkey_state==="pain" ? Math.round(g.pain_lurch) : 0);
+
+    ctx.save();
+    if(g.shake>0){
+      const ox=(Math.random()*2-1)*g.shake, oy=(Math.random()*2-1)*g.shake;
+      ctx.translate(ox,oy);
+    }
+    // 猴子（按 k 缩放，保证任何屏幕比例下都不会顶到天空区的词框）
+    ctx.save();
+    ctx.translate(monkey_x,monkey_y); ctx.scale(k,k); ctx.translate(-monkey_x,-monkey_y);
+    if(g.monkey_state==="run") drawMonkeyRun(monkey_x, monkey_y, g.t);
+    else if(g.monkey_state==="pain") drawMonkeyPain(monkey_x, monkey_y, g.t);
+    else {
+      drawMonkeyTaunt(monkey_x, monkey_y, g.t);
+      const bubble="来追我啊！抓不到吧~";
+      ctx.font=`700 26px "Microsoft YaHei",sans-serif`; ctx.textAlign="left";
+      const bw=ctx.measureText(bubble).width;
+      const bx=monkey_x-30, by=monkey_y-120;
+      ctx.fillStyle="#fff"; roundRect(bx-8,by-6,bw+16,40,10); ctx.fill();
+      ctx.strokeStyle="#c82828"; ctx.lineWidth=2; roundRect(bx-8,by-6,bw+16,40,10); ctx.stroke();
+      text(bubble, bx, by+22, 26, "#c82828");
+    }
+    ctx.restore();
+    // 汤勺
+    ctx.save();
+    ctx.translate(spoon_x,spoon_y); ctx.scale(k,k); ctx.translate(-spoon_x,-spoon_y);
+    drawSpoon(spoon_x, spoon_y, g.t, g.monkey_state==="pain"?1:0);
+    ctx.restore();
+    ctx.restore();
+
+    // ---------- 顶部信息栏：压成一行，给下方词框腾出空间 ----------
+    const bar_x=28, bar_y=34, bar_w=Math.min(300, W*0.24);
+    ctx.fillStyle="rgba(0,0,0,.22)"; roundRect(bar_x,bar_y,bar_w,12,6); ctx.fill();
+    const ratio=Math.max(0, Math.min(1, 1-(g.gap-g.p.catch_gap)/(g.p.taunt_gap-g.p.catch_gap)));
+    ctx.fillStyle = ratio>0.5 ? "#50c850" : "#f0b43c";
+    roundRect(bar_x,bar_y,Math.max(0,bar_w*ratio),12,6); ctx.fill();
+    text("距离", bar_x, bar_y-8, 18, "#1e3246");
+    text("得分 "+g.score, W-28, 40, 30, "#141e3c", "right");
+    text("连击 x"+g.combo, W-28, 62, 16, "#c8501e", "right");
+    const mm=Math.floor(g.timeLeft/60), ss=Math.floor(g.timeLeft%60);
+    text(mm+":"+String(ss).padStart(2,"0"), W/2, 40, 32, "#141e3c", "center");
+    text(DIFF_NAMES[g.diff], W/2, 62, 16, "#5a5a78", "center");
+
+    // ---------- 当前词：贴在天空最上方，与角色活动区彻底分离 ----------
+    const boxW = Math.round(380*k), boxH = L.boxH, wy = L.boxTop;
+    ctx.fillStyle="rgba(255,255,255,.9)"; roundRect(W/2-boxW/2, wy, boxW, boxH, 14*k); ctx.fill();
+    ctx.strokeStyle="#4682c8"; ctx.lineWidth=3; roundRect(W/2-boxW/2, wy, boxW, boxH, 14*k); ctx.stroke();
+    const wc=g.target.slice(0,g.typed), wr=g.target.slice(g.typed);
+    ctx.font=`700 ${Math.round(boxH*0.56)}px "Microsoft YaHei",monospace`;
+    ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+    const tw=ctx.measureText(wc).width+ctx.measureText(wr).width;
+    const sx=W/2-tw/2, wbase=wy+boxH*0.72;
+    ctx.fillStyle="#3ca05a"; ctx.fillText(wc, sx, wbase);
+    ctx.fillStyle="#3c3c50"; ctx.fillText(wr, sx+ctx.measureText(wc).width, wbase);
+    text("用键盘打出上面的词，打对就加速冲向猴子！", W/2, wy+boxH+24, 16, "#5a5a78", "center");
+
+    // 痛击白闪
+    if(g.flash>0){
+      ctx.fillStyle=`rgba(255,255,255,${180*g.flash/255})`;
+      ctx.fillRect(0,0,W,H);
+      text("+"+g.last_gain+" 痛击！", W/2, H/2-10, 40, "#c81e1e","center");
+    }
+  }
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+
+  // ====================================================================
+  //  状态机 & 主循环
+  // ====================================================================
+  let state = "menu";  // menu | play | over
+  let selTime = 120, selDiff = "normal";
+  let lastT = 0;
+
+  function loop(now){
+    if(!lastT) lastT = now;
+    let dt = (now - lastT)/1000; lastT = now;
+    if(dt>0.05) dt=0.05;
+
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(scale,0,0,scale,offX,offY);
+
+    if(state==="play"){
+      update(game, dt);
+      if(game.over){
+        state="over";
+        showOver();
+      } else {
+        renderGame(game);
+      }
+    } else if(state==="menu"){
+      const L=layout();
+      drawBackground(0,0);
+      drawSpoon(250, L.horizon-62*L.k, 0, 0);
+      drawMonkeyRun(700, L.horizon-54*L.k, 0);
+      text("🥄 飞勺追猴", W/2, Math.round(H*0.12), 44, "rgba(23,58,102,.9)","center");
+    } else {
+      drawBackground(game?game.scroll:0, 0);
+      if(game) renderGame(game);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- 输入：物理键盘（桌面）+ 虚拟键盘（手机） ----------
+  // 两条完全独立、互不依赖的路径：
+  //  1) 桌面物理键盘 → window keydown 全局捕获单字母（无需聚焦任何输入框）
+  //  2) 手机 → 虚拟键盘按钮点击（pointerdown）直接喂字符，彻底绕开输入法
+  function handleChar(ch){
+    if(state!=="play") return;
+    onChar(game, ch);
+  }
+  function backspace(){
+    if(state!=="play" || !game || game.over || game.monkey_state==="pain") return;
+    if(game.typed>0){ game.typed--; game.gap += CHAR_ADVANCE*0.4; }
+  }
+  window.addEventListener('keydown', (e)=>{
+    if(state!=="play") return;
+    if(e.key && e.key.length===1 && /[a-zA-Z]/.test(e.key)){
+      e.preventDefault();
+      handleChar(e.key);
+    } else if(e.key==="Backspace"){
+      e.preventDefault();
+      backspace();
+    } else if(e.key===" "){
+      e.preventDefault();
+    }
+  });
+  // 虚拟键盘：QWERTY 三行 + 删除键，点击即打字
+  const KB_ROWS = ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+  const keyboardEl = document.getElementById('keyboard');
+  function buildKeyboard(){
+    keyboardEl.innerHTML = "";
+    KB_ROWS.forEach((row, ri)=>{
+      const r = document.createElement('div'); r.className = 'kb-row';
+      for(const ch of row){
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'kb-key'; b.textContent = ch;
+        b.addEventListener('pointerdown', (ev)=>{ ev.preventDefault(); if(state==='play') handleChar(ch); });
+        r.appendChild(b);
+      }
+      if(ri === KB_ROWS.length-1){
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'kb-key kb-del'; b.textContent = '⌫';
+        b.addEventListener('pointerdown', (ev)=>{ ev.preventDefault(); if(state==='play') backspace(); });
+        r.appendChild(b);
+      }
+      keyboardEl.appendChild(r);
+    });
+  }
+  buildKeyboard();
+
+  // ---------- 菜单里的「复制游戏链接」（不再用压住页面顶部的横幅） ----------
+  (function bindCopyLink(){
+    const btn = document.getElementById('copyLink');
+    if(!btn) return;
+    btn.addEventListener('click', ()=>{
+      const href = (typeof location!=='undefined' && location.href) ? location.href : '';
+      const url = href.split('#')[0];
+      const done = ()=>{
+        const o = btn.textContent;
+        btn.textContent = '已复制 ✓';
+        setTimeout(()=>{ btn.textContent = o; }, 1500);
+      };
+      try{
+        if(typeof navigator!=='undefined' && navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(url).then(done, done);
+          return;
+        }
+        if(typeof document!=='undefined' && document.body && document.execCommand){
+          const ta=document.createElement('textarea');
+          ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+          document.body.removeChild(ta); done();
+        }
+      }catch(e){ done(); }
+    });
+  })();
+
+  let kbVisible = false;
+  function setKeyboard(on){
+    kbVisible = on;
+    keyboardEl.classList.toggle('show', on);
+    relayout();                      // 键盘占位变了 → 舞台高度重算
+  }
+  // 键盘开关只在游戏中出现（菜单/结算不需要）
+  function updateKbToggle(){
+    const tog = document.getElementById('kbToggle');
+    if(tog) tog.classList.toggle('show', state==='play');
+  }
+  function autoKeyboard(){
+    // 触摸设备（含手机横屏 / 平板）或窄屏 → 默认显示虚拟键盘；桌面隐藏（用物理键盘）
+    let touch = false;
+    if(window.matchMedia){
+      touch = window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 760px)').matches;
+    }
+    setKeyboard(!!touch);
+  }
+  document.getElementById('kbToggle').addEventListener('pointerdown', (e)=>{
+    e.preventDefault(); setKeyboard(!kbVisible);
+  });
+
+  // ---------- 菜单交互 ----------
+  function bindGroup(rowId, attr, cb){
+    const row=document.getElementById(rowId);
+    row.addEventListener('click',(e)=>{
+      const b=e.target.closest('.btn'); if(!b) return;
+      [...row.children].forEach(c=>c.classList.remove('on'));
+      b.classList.add('on'); cb(b.getAttribute(attr));
+    });
+  }
+  bindGroup('timeRow','data-time', v=> selTime=parseInt(v,10));
+  bindGroup('diffRow','data-diff', v=>{ selDiff=v; refreshMenuRecords(); });
+
+  const menuEl=document.getElementById('menu');
+  const overEl=document.getElementById('over');
+  function startGame(){
+    game=newGame(selDiff, selTime);
+    state="play"; menuEl.classList.add('hidden'); overEl.classList.add('hidden');
+    autoKeyboard();
+    updateKbToggle();
+  }
+  function showOver(){
+    overEl.classList.remove('hidden');
+    setKeyboard(false);              // 结算界面不需要键盘，把空间让出来
+    updateKbToggle();
+    const minutes = Math.max(1/60, game.duration/60);
+    const res = updateRecords(game.diff, game.hits, game.score, game.maxCombo, minutes);
+    const b = res.best;
+    document.getElementById('finalScore').textContent=game.score;
+    // 本局只展示总值（不展示分均）；最佳纪录（分均）单独列出，破纪录打 🏆
+    document.getElementById('finalStats').textContent=
+      `本局：痛击 ${game.hits} 次 · 总分 ${game.score} · 最高连击 x${game.maxCombo} · ${DIFF_NAMES[game.diff]} · ${TIME_NAMES[game.duration]}`;
+    const badge = (nu)=> nu ? ' 🏆新纪录' : '';
+    document.getElementById('finalRecords').innerHTML=
+      `最佳纪录（${DIFF_NAMES[game.diff]}）：`+
+      `分均痛击 ${b.hpm.toFixed(1)} 次/分${badge(res.isNew.hpm)} · `+
+      `分均得分 ${b.spm.toFixed(1)}${badge(res.isNew.spm)} · `+
+      `连击最佳 x${b.combo}${badge(res.isNew.combo)}`;
+  }
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('againBtn').addEventListener('click', startGame);
+  document.getElementById('backBtn').addEventListener('click', ()=>{
+    state="menu"; overEl.classList.add('hidden'); menuEl.classList.remove('hidden');
+    setKeyboard(false);
+    updateKbToggle();
+  });
+
+  resize();
+  refreshMenuRecords();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
