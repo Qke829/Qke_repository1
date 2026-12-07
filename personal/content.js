@@ -19,10 +19,40 @@
     frame.append(state);
   };
 
+  const URL_PATTERN = /https?:\/\/[^\s<>"'`）】」，。、；！？]+/g;
+  const TRAILING_PUNCT = /[.,;:!?]+$/;
+
+  const makeLink = url => {
+    const link = document.createElement("a");
+    link.href = url;
+    link.textContent = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  };
+
   const renderText = block => {
     const paragraph = document.createElement("p");
     paragraph.className = "content-text";
-    paragraph.textContent = block.text;
+    const text = block.text;
+    URL_PATTERN.lastIndex = 0;
+    let match;
+    let lastIndex = 0;
+    let linked = false;
+    while ((match = URL_PATTERN.exec(text)) !== null) {
+      let url = match[0];
+      const trimmed = url.match(TRAILING_PUNCT);
+      if (trimmed && url.length > trimmed[0].length + 4) url = url.slice(0, url.length - trimmed[0].length);
+      if (match.index > lastIndex) paragraph.append(text.slice(lastIndex, match.index));
+      paragraph.append(makeLink(url));
+      lastIndex = match.index + url.length;
+      linked = true;
+    }
+    if (!linked) {
+      paragraph.textContent = text;
+      return paragraph;
+    }
+    if (lastIndex < text.length) paragraph.append(text.slice(lastIndex));
     return paragraph;
   };
 

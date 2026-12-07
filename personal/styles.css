@@ -349,6 +349,14 @@ h1, h2, p { margin-top: 0; }
   overflow-wrap: anywhere;
 }
 .content-text:last-child { margin-bottom: 0; }
+.content-text a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+}
+.content-text a:hover { text-decoration-thickness: 2px; }
 .content-figure { max-width: 100%; margin: 0 0 40px; }
 .content-figure:last-child { margin-bottom: 0; }
 .content-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--color-line-soft); }
