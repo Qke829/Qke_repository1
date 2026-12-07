@@ -462,3 +462,44 @@ h1, h2, p { margin-top: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal, .detail-main > * { opacity: 1; transform: none; }
 }
+
+/* ===== 页头校徽与院徽（位置尺寸同英语学习中心）===== */
+.header-logos {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  z-index: 20;
+  pointer-events: none;
+}
+.header-logo {
+  height: 120px;
+  width: auto;
+  max-width: 22vw;
+  object-fit: contain;
+}
+/* 标题下移，避开角落 logo（同英语学习中心做法） */
+.lobby-page .hero { padding-block: 148px 12px; }
+@media (max-width: 600px) {
+  .header-logos { top: 10px; left: 10px; right: 10px; }
+  .header-logo { height: 74px; max-width: 26vw; }
+}
+@media (max-width: 640px) {
+  .lobby-page .hero { padding-block: 92px 8px; }
+}
+
+/* 矮屏压缩：保证大厅一屏可见（不影响手机端布局） */
+@media (max-height: 780px) and (min-width: 641px) {
+  .lobby-page .hero { padding-block: 142px 6px; }
+  .hero h1 { font-size: clamp(44px, 4vw, 54px); }
+  .section-heading { margin-bottom: 8px; padding-bottom: 6px; }
+  .directory { padding-bottom: 8px; }
+  .lobby-page .site-footer { min-height: 40px; }
+}
+@media (max-height: 760px) and (min-width: 641px) {
+  .card-grid { width: min(100%, 380px); }
+}
