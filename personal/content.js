@@ -88,7 +88,7 @@
   const renderPost = item => {
     document.title = `${item.title || "未命名主题"} · 个人网站`;
     const back = document.querySelector(".back-link");
-    if (back) back.href = `../${section}.html`;
+    if (back) back.href = `${section}.html`;
     const heading = document.querySelector("[data-post-title]");
     if (heading) heading.textContent = item.title || "未命名主题";
     const subtitle = document.querySelector("[data-post-subtitle]");
