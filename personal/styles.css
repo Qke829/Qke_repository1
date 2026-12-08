@@ -387,6 +387,24 @@ h1, h2, p { margin-top: 0; }
   transition: transform 0.22s ease;
 }
 .lightbox.is-open img { transform: scale(1); }
+.lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(15, 12, 9, 0.72);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.lightbox-close:hover,
+.lightbox-close:focus-visible { background: rgba(120, 40, 24, 0.9); transform: scale(1.08); }
 .image-notice { margin: 0; padding: 32px; border: 1px dashed var(--color-line); color: var(--color-muted); font-size: 12px; }
 
 /* 已发布条目：板块页只展示主题小卡片，卡面只有主题 */

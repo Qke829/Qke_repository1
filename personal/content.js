@@ -62,7 +62,16 @@
     const big = document.createElement("img");
     big.src = src;
     big.alt = "";
-    box.append(big);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "lightbox-close";
+    closeBtn.setAttribute("aria-label", "关闭大图");
+    closeBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>';
+    closeBtn.addEventListener("click", event => {
+      event.stopPropagation();
+      close();
+    });
+    box.append(big, closeBtn);
     const close = () => {
       box.classList.remove("is-open");
       document.body.style.overflow = "";
