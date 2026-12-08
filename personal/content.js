@@ -115,7 +115,36 @@
     frame.classList.add("has-content", "has-topics");
   };
 
-  const renderPost = item => {
+  const setupPager = (sectionKey, list, idx) => {
+    const pager = document.querySelector(".post-pager");
+    if (!pager) return;
+    const prev = idx > 0 ? list[idx - 1] : null;
+    const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+    if (!prev && !next) {
+      pager.hidden = true;
+      return;
+    }
+    const apply = (el, target) => {
+      if (!el) return;
+      const titleEl = el.querySelector(".pager-title");
+      if (target) {
+        el.classList.remove("is-disabled");
+        el.removeAttribute("aria-disabled");
+        el.href = `post.html?s=${encodeURIComponent(sectionKey)}&id=${encodeURIComponent(target.id)}`;
+        if (titleEl) titleEl.textContent = target.title || "未命名主题";
+      } else {
+        el.classList.add("is-disabled");
+        el.setAttribute("aria-disabled", "true");
+        el.removeAttribute("href");
+        if (titleEl) titleEl.textContent = "—";
+      }
+    };
+    apply(pager.querySelector(".pager-prev"), prev);
+    apply(pager.querySelector(".pager-next"), next);
+    pager.hidden = false;
+  };
+
+  const renderPost = (item, list = [], idx = -1) => {
     document.title = `${item.title || "未命名主题"} · 个人网站`;
     const back = document.querySelector(".back-link");
     if (back) back.href = `${section}.html`;
@@ -128,6 +157,7 @@
     if (!(item.blocks || []).length) {
       showState("这条内容暂时没有正文");
     }
+    setupPager(section, list, idx);
   };
 
   const load = async () => {
@@ -143,12 +173,13 @@
       const items = (data?.sections?.[section]?.items || []).filter(item => item.publishedAt);
       if (mode === "post") {
         const id = params.get("id");
-        const item = items.find(entry => entry.id === id);
+        const idx = items.findIndex(entry => entry.id === id);
+        const item = idx >= 0 ? items[idx] : null;
         if (!item) {
           showState("未找到这条内容，它可能已被删除或尚未发布。", true);
           return;
         }
-        renderPost(item);
+        renderPost(item, items, idx);
         return;
       }
       if (!items.length) {

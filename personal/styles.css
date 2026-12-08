@@ -483,23 +483,65 @@ h1, h2, p { margin-top: 0; }
   object-fit: contain;
 }
 /* 标题下移，避开角落 logo（同英语学习中心做法） */
-.lobby-page .hero { padding-block: 148px 12px; }
+.lobby-page .hero { display: block; padding-block: 148px 26px; }
+.lobby-page .lobby-main { padding-bottom: clamp(20px, 3vw, 36px); }
 @media (max-width: 600px) {
   .header-logos { top: 10px; left: 10px; right: 10px; }
   .header-logo { height: 74px; max-width: 26vw; }
 }
 @media (max-width: 640px) {
-  .lobby-page .hero { padding-block: 92px 8px; }
+  .lobby-page .hero { padding-block: 92px 16px; }
 }
 
 /* 矮屏压缩：保证大厅一屏可见（不影响手机端布局） */
 @media (max-height: 780px) and (min-width: 641px) {
-  .lobby-page .hero { padding-block: 142px 6px; }
+  .lobby-page .hero { padding-block: 142px 16px; }
   .hero h1 { font-size: clamp(44px, 4vw, 54px); }
-  .section-heading { margin-bottom: 8px; padding-bottom: 6px; }
   .directory { padding-bottom: 8px; }
-  .lobby-page .site-footer { min-height: 40px; }
+  .lobby-page .lobby-main { padding-bottom: 16px; }
 }
 @media (max-height: 760px) and (min-width: 641px) {
   .card-grid { width: min(100%, 380px); }
+}
+
+/* ===== 详情页：上一个 / 下一个切换 ===== */
+.post-pager {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: clamp(20px, 3vw, 32px);
+}
+.pager-link {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+.pager-link:hover { border-color: var(--color-accent); transform: translateY(-2px); }
+.pager-link svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-accent); }
+.pager-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pager-label { color: var(--color-muted); font-size: 10px; letter-spacing: 0.16em; }
+.pager-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pager-next { justify-content: flex-end; text-align: right; }
+.pager-next .pager-text { align-items: flex-end; }
+.pager-link.is-disabled { opacity: 0.35; pointer-events: none; }
+.pager-link.is-disabled svg { color: var(--color-muted); }
+@media (max-width: 640px) {
+  .post-pager { gap: 8px; margin-top: 16px; }
+  .pager-link { padding: 10px 12px; gap: 8px; }
+  .pager-title { font-size: 13px; }
 }
