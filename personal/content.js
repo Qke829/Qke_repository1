@@ -56,6 +56,27 @@
     return paragraph;
   };
 
+  const openLightbox = src => {
+    const box = document.createElement("div");
+    box.className = "lightbox";
+    const big = document.createElement("img");
+    big.src = src;
+    big.alt = "";
+    box.append(big);
+    const close = () => {
+      box.classList.remove("is-open");
+      document.body.style.overflow = "";
+      window.setTimeout(() => box.remove(), 220);
+    };
+    box.addEventListener("click", close);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && box.isConnected) close();
+    }, { once: true });
+    document.body.style.overflow = "hidden";
+    document.body.append(box);
+    window.requestAnimationFrame(() => box.classList.add("is-open"));
+  };
+
   const renderImage = block => {
     const figure = document.createElement("figure");
     figure.className = "content-figure";
@@ -65,6 +86,7 @@
     image.alt = block.alt || "";
     image.loading = "lazy";
     image.decoding = "async";
+    image.addEventListener("click", () => openLightbox(image.src));
     image.addEventListener("error", () => {
       figure.classList.add("image-unavailable");
       image.remove();

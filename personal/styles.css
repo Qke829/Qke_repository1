@@ -359,8 +359,34 @@ h1, h2, p { margin-top: 0; }
 .content-text a:hover { text-decoration-thickness: 2px; }
 .content-figure { max-width: 33.333%; min-width: 180px; margin: 0 auto 40px; }
 .content-figure:last-child { margin-bottom: 0; }
-.content-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--color-line-soft); }
+.content-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--color-line-soft); cursor: zoom-in; }
 .content-figure figcaption { margin-top: 12px; color: var(--color-muted); font-size: 12px; line-height: 1.7; }
+
+/* 点击放大查看（微信式 lightbox） */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 4vh 4vw;
+  background: rgba(12, 9, 6, 0.92);
+  cursor: zoom-out;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.lightbox.is-open { opacity: 1; }
+.lightbox img {
+  max-width: 92vw;
+  max-height: 92vh;
+  width: auto;
+  height: auto;
+  border: none;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  transform: scale(0.96);
+  transition: transform 0.22s ease;
+}
+.lightbox.is-open img { transform: scale(1); }
 .image-notice { margin: 0; padding: 32px; border: 1px dashed var(--color-line); color: var(--color-muted); font-size: 12px; }
 
 /* 已发布条目：板块页只展示主题小卡片，卡面只有主题 */
