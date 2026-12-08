@@ -357,7 +357,7 @@ h1, h2, p { margin-top: 0; }
   overflow-wrap: anywhere;
 }
 .content-text a:hover { text-decoration-thickness: 2px; }
-.content-figure { max-width: 100%; margin: 0 0 40px; }
+.content-figure { max-width: 33.333%; min-width: 180px; margin: 0 auto 40px; }
 .content-figure:last-child { margin-bottom: 0; }
 .content-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--color-line-soft); }
 .content-figure figcaption { margin-top: 12px; color: var(--color-muted); font-size: 12px; line-height: 1.7; }
