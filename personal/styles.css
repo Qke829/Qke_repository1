@@ -182,7 +182,20 @@ h1, h2, p { margin-top: 0; }
 .hero-aside span:last-child { grid-column: 1 / -1; }
 .hero-line { height: 1px; background: var(--color-line); }
 
-.directory { padding-bottom: 16px; }
+.directory {
+  display: flex;
+  align-items: center;
+  gap: clamp(28px, 6vw, 96px);
+  padding-bottom: 16px;
+}
+.lobby-welcome { flex: 1; min-width: 0; }
+.lobby-welcome p {
+  margin: 0;
+  font-size: clamp(17px, 1.6vw, 22px);
+  line-height: 2.1;
+  letter-spacing: 0.05em;
+  color: var(--color-muted);
+}
 .section-heading {
   display: flex;
   align-items: baseline;
@@ -367,8 +380,11 @@ h1, h2, p { margin-top: 0; }
   position: fixed;
   inset: 0;
   z-index: 9999;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
   padding: 4vh 4vw;
   background: rgba(12, 9, 6, 0.92);
   cursor: zoom-out;
@@ -378,7 +394,7 @@ h1, h2, p { margin-top: 0; }
 .lightbox.is-open { opacity: 1; }
 .lightbox img {
   max-width: 92vw;
-  max-height: 92vh;
+  max-height: 84vh;
   width: auto;
   height: auto;
   border: none;
@@ -387,6 +403,16 @@ h1, h2, p { margin-top: 0; }
   transition: transform 0.22s ease;
 }
 .lightbox.is-open img { transform: scale(1); }
+.lightbox-caption {
+  margin: 0;
+  max-width: 80vw;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  text-align: center;
+  cursor: zoom-out;
+}
 .lightbox-close {
   position: fixed;
   top: 18px;
@@ -490,7 +516,9 @@ h1, h2, p { margin-top: 0; }
   .card-icon { width: 22px; height: 22px; }
   .card-arrow { display: none; }
   .card-en { font-size: 8px; }
-  .directory { padding-bottom: 16px; }
+  .directory { flex-direction: column; align-items: stretch; gap: 18px; padding-bottom: 16px; }
+  .lobby-welcome { text-align: center; }
+  .lobby-welcome p { font-size: 15px; line-height: 1.9; }
   .lobby-page .site-footer { min-height: 48px; font-size: 9px; }
   .detail-main { padding-block: 32px 64px; }
   .back-link { margin-bottom: 48px; }

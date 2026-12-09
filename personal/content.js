@@ -56,7 +56,7 @@
     return paragraph;
   };
 
-  const openLightbox = src => {
+  const openLightbox = (src, caption) => {
     const box = document.createElement("div");
     box.className = "lightbox";
     const big = document.createElement("img");
@@ -72,6 +72,12 @@
       close();
     });
     box.append(big, closeBtn);
+    if (caption) {
+      const note = document.createElement("p");
+      note.className = "lightbox-caption";
+      note.textContent = caption;
+      box.append(note);
+    }
     const close = () => {
       box.classList.remove("is-open");
       document.body.style.overflow = "";
@@ -95,7 +101,7 @@
     image.alt = block.alt || "";
     image.loading = "lazy";
     image.decoding = "async";
-    image.addEventListener("click", () => openLightbox(image.src));
+    image.addEventListener("click", () => openLightbox(image.src, block.caption));
     image.addEventListener("error", () => {
       figure.classList.add("image-unavailable");
       image.remove();
